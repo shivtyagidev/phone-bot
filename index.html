@@ -843,7 +843,8 @@ async function doAIStream(q) {
 
   const providers = [];
   if (cb)   providers.push({ name:'Cerebras', url:'https://api.cerebras.ai/v1/chat/completions',                            key:cb,   models:['llama-3.3-70b','qwen-3-32b'],                timeout:3000 });
-  if (groq) providers.push({ name:'Groq',     url:'https://api.groq.com/openai/v1/chat/completions',                        key:groq, models:['llama-3.3-70b-versatile',model],              timeout:5000 });
+  const groqM2 = (model && model !== 'llama-3.3-70b-versatile') ? model : 'llama-3.1-70b-versatile';
+  if (groq) providers.push({ name:'Groq',     url:'https://api.groq.com/openai/v1/chat/completions',                        key:groq, models:['llama-3.3-70b-versatile',groqM2],             timeout:5000 });
   if (gm)   providers.push({ name:'Gemini',   url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',key:gm,   models:['gemini-2.0-flash-lite','gemini-2.5-flash'],  timeout:5000 });
   if (nv)   providers.push({ name:'Nvidia',   url:'https://integrate.api.nvidia.com/v1/chat/completions',                   key:nv,   models:['meta/llama-3.1-70b-instruct'],               timeout:6000 });
 
