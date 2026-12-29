@@ -202,7 +202,7 @@ html,body{height:100%;overflow:hidden;background:#0d1117;color:#e6edf3;font-fami
       <div class="listen-label">Listening...</div>
       <div class="vol-wrap"><div class="vol-bar" id="vol-bar"></div></div>
       <div id="live-caption" class="live-caption cap-interim"></div>
-      <div id="stt-badge" class="stt-badge">● DEEPGRAM LIVE</div>
+      <div id="stt-badge" class="stt-badge">● Ready</div>
     </div>
 
     <div id="s-wait" style="display:none">
@@ -489,6 +489,7 @@ async function startListen() {
     recorder.start(100);
 
     setCaption('', 'interim');
+    document.getElementById('stt-badge').textContent = '● Connecting...';
     setS('listen');
     runVAD();
 
