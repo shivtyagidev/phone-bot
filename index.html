@@ -468,7 +468,8 @@ function handleMain() {
 // ═══════════════════════════════════════════════════════════════
 let recorder = null, chunks = [], stream = null;
 let actx = null, analyser = null, raf = null, silT = null, spoke = false;
-let dgWs = null;           // WS for captions only (bonus)
+let dgWs = null;
+let dgCapRec = null;       // WS audio recorder ref (for cleanup)
 let storyBuf    = '';
 let storyFlushT = null;
 const THRESH = 0.013, SIL_MS = 1500;
@@ -535,11 +536,11 @@ function tryWsCaptions() {
     ws.onopen = () => {
       document.getElementById('stt-badge').textContent = '⚡ DEEPGRAM LIVE';
       dgWs = ws;
-      const capRec = new MediaRecorder(stream);
-      capRec.ondataavailable = e => {
+      dgCapRec = new MediaRecorder(stream);
+      dgCapRec.ondataavailable = e => {
         if (e.data.size>0 && ws.readyState===WebSocket.OPEN) ws.send(e.data);
       };
-      capRec.start(200);
+      dgCapRec.start(200);
       // KeepAlive every 8s (like PC bot)
       const ka = setInterval(() => {
         if (ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify({type:'KeepAlive'}));
@@ -579,6 +580,7 @@ function stopAll() {
   if (recorder && recorder.state!=='inactive') recorder.stop();
   if (stream)  { stream.getTracks().forEach(t=>t.stop()); stream=null; }
   if (actx)    { actx.close(); actx=null; }
+  if (dgCapRec && dgCapRec.state!=='inactive') { dgCapRec.stop(); dgCapRec=null; }
   if (dgWs && dgWs.readyState<=WebSocket.OPEN) { dgWs.onclose=null; dgWs.close(); dgWs=null; }
   spoke=false;
 }
@@ -836,9 +838,8 @@ async function manualSend() {
   if(!txt) return;
   inp.value='';
   if(CUR==='listen'||CUR==='wait'){ stopAll(); storyBuf=''; }
-  setS('proc');
-  document.getElementById('proc-label').textContent='Groq: answer generating...';
-  await doGroq(txt);
+  if(autoRestartTimer){ clearTimeout(autoRestartTimer); autoRestartTimer=null; }
+  await doAIStream(txt);
 }
 document.getElementById('manual-inp').addEventListener('keydown',e=>{
   if(e.key==='Enter') manualSend();
