@@ -661,18 +661,21 @@ function triggerStoryFlush() {
 // ═══════════════════════════════════════════════════════════════
 async function doSTTrest(blob) {
   document.getElementById('proc-label').textContent = 'Deepgram REST: audio → text...';
+  const ctrl = new AbortController();
+  const tid  = setTimeout(() => ctrl.abort(), 5000);
   try {
     const r = await fetch(
       'https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true&language=en-IN',
-      { method:'POST', headers:{'Authorization':'Token '+cfg().dg,'Content-Type':'audio/webm'}, body:blob }
+      { signal:ctrl.signal, method:'POST', headers:{'Authorization':'Token '+cfg().dg,'Content-Type':'audio/webm'}, body:blob }
     );
+    clearTimeout(tid);
     if (!r.ok) throw new Error('Deepgram '+r.status);
     const d = await r.json();
     const tx = d?.results?.channels?.[0]?.alternatives?.[0]?.transcript?.trim();
     if (!tx || tx.length < 3) { storyBuf=''; setS('idle'); return; }
     onFinalTranscript(tx);
   } catch(e) {
-    // Deepgram REST also failed — try Groq Whisper
+    clearTimeout(tid);
     await doSTTgroq(blob);
   }
 }
@@ -683,20 +686,23 @@ async function doSTTrest(blob) {
 async function doSTTgroq(blob) {
   document.getElementById('proc-label').textContent = 'Groq Whisper: STT fallback...';
   const { groq } = cfg();
-  if (!groq) { showErr('STT failed', 'Deepgram + Groq Whisper dono fail'); return; }
+  if (!groq) { await doSTTcloudflare(blob); return; }
+  const ctrl = new AbortController();
+  const tid  = setTimeout(() => ctrl.abort(), 5000);
   try {
     const form = new FormData();
     form.append('file', new File([blob], 'audio.webm', { type:'audio/webm' }));
     form.append('model', 'whisper-large-v3-turbo');
     form.append('language', 'en');
     const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions',
-      { method:'POST', headers:{'Authorization':'Bearer '+groq}, body:form });
+      { signal:ctrl.signal, method:'POST', headers:{'Authorization':'Bearer '+groq}, body:form });
+    clearTimeout(tid);
     if (!r.ok) throw new Error('Groq Whisper '+r.status);
     const d = await r.json();
     const tx = d?.text?.trim();
     if (!tx || tx.length < 3) { storyBuf=''; setS('idle'); return; }
     onFinalTranscript(tx);
-  } catch(e) { await doSTTcloudflare(blob); }
+  } catch(e) { clearTimeout(tid); await doSTTcloudflare(blob); }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -705,20 +711,23 @@ async function doSTTgroq(blob) {
 async function doSTTcloudflare(blob) {
   document.getElementById('proc-label').textContent = 'Cloudflare STT: edge fallback...';
   const { cf_id, cf_token } = cfg();
-  if (!cf_id || !cf_token) { showErr('STT failed', 'Deepgram + Groq + Cloudflare — key missing'); return; }
+  if (!cf_id || !cf_token) { showErr('STT failed', 'All STT providers fail ya keys missing'); return; }
+  const ctrl = new AbortController();
+  const tid  = setTimeout(() => ctrl.abort(), 5000);
   try {
     const form = new FormData();
     form.append('audio', new File([blob], 'audio.webm', { type:'audio/webm' }));
     const r = await fetch(
       `https://api.cloudflare.com/client/v4/accounts/${cf_id}/ai/run/@cf/openai/whisper-large-v3-turbo`,
-      { method:'POST', headers:{'Authorization':'Bearer '+cf_token}, body:form }
+      { signal:ctrl.signal, method:'POST', headers:{'Authorization':'Bearer '+cf_token}, body:form }
     );
+    clearTimeout(tid);
     if (!r.ok) throw new Error('Cloudflare '+r.status);
     const d = await r.json();
     const tx = (d?.result?.text || '').trim();
     if (!tx || tx.length < 3) { storyBuf=''; setS('idle'); return; }
     onFinalTranscript(tx);
-  } catch(e) { showErr('STT failed', 'Deepgram + Groq + Cloudflare sab fail'); }
+  } catch(e) { clearTimeout(tid); showErr('STT failed', 'Deepgram + Groq + Cloudflare sab fail'); }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -806,10 +815,10 @@ async function doAIStream(q) {
   const nv = localStorage.getItem('nv') || '';
 
   const providers = [];
-  if (cb)   providers.push({ name:'Cerebras', url:'https://api.cerebras.ai/v1/chat/completions',                            key:cb,   models:['qwen-3.8-27b','gpt-oss-120b'],                     timeout:4000 });
-  if (groq) providers.push({ name:'Groq',     url:'https://api.groq.com/openai/v1/chat/completions',                        key:groq, models:[model,'openai/gpt-oss-120b'],                      timeout:6000 });
-  if (gm)   providers.push({ name:'Gemini',   url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',key:gm,   models:['gemini-2.0-flash-lite','gemini-2.5-flash'],      timeout:8000 });
-  if (nv)   providers.push({ name:'Nvidia',   url:'https://integrate.api.nvidia.com/v1/chat/completions',                   key:nv,   models:['meta/llama-3.1-70b-instruct','mistralai/mistral-nemo-12b-instruct'], timeout:8000 });
+  if (cb)   providers.push({ name:'Cerebras', url:'https://api.cerebras.ai/v1/chat/completions',                            key:cb,   models:['qwen-3.8-27b','llama-3.3-70b'],              timeout:3000 });
+  if (groq) providers.push({ name:'Groq',     url:'https://api.groq.com/openai/v1/chat/completions',                        key:groq, models:[model,'llama-3.3-70b-versatile'],              timeout:5000 });
+  if (gm)   providers.push({ name:'Gemini',   url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',key:gm,   models:['gemini-2.0-flash-lite','gemini-2.5-flash'],  timeout:5000 });
+  if (nv)   providers.push({ name:'Nvidia',   url:'https://integrate.api.nvidia.com/v1/chat/completions',                   key:nv,   models:['meta/llama-3.1-70b-instruct'],               timeout:6000 });
 
   for (const p of providers) {
     if (_reqId !== myId) return; // newer question aaya — discard
