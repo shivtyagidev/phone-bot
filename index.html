@@ -685,7 +685,6 @@ function onFinalTranscript(transcript) {
 
   if (intent === 'STORY_WAIT') {
     storyBuf = storyBuf ? storyBuf + ' ' + transcript : transcript;
-    document.getElementById('wait-partial').textContent = '"' + storyBuf + '"';
     setCaption(storyBuf, 'story');
     setS('wait');
     scheduleStoryFlush();
@@ -848,7 +847,7 @@ async function manualSend() {
   const txt = el.value.trim();
   if(!txt) return;
   el.value=''; autoResizeCap();
-  if(CUR==='listen'||CUR==='wait'){ stopAll(); storyBuf=''; }
+  if(CUR==='listen'||CUR==='wait'||CUR==='proc'){ stopAll(); storyBuf=''; }
   if(autoRestartTimer){ clearTimeout(autoRestartTimer); autoRestartTimer=null; }
   await doAIStream(txt);
 }
