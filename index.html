@@ -636,16 +636,33 @@ function stopAndSend() {
   if (CUR!=='listen' && CUR!=='wait') return;
   if (raf)  { cancelAnimationFrame(raf); raf=null; }
   if (silT) { clearTimeout(silT); silT=null; }
+  if (dgCapRec && dgCapRec.state!=='inactive') { dgCapRec.stop(); dgCapRec=null; }
   if (dgWs) { dgWs.onclose=null; dgWs.close(); dgWs=null; }
   setS('proc');
+
+  function _releaseMedia() {
+    if (stream) { stream.getTracks().forEach(t=>t.stop()); stream=null; }
+    if (actx)   { actx.close(); actx=null; }
+  }
+
   if (recorder && recorder.state!=='inactive') {
     recorder.onstop = async () => {
       const blob = new Blob(chunks, { type:'audio/webm' });
-      if (stream) { stream.getTracks().forEach(t=>t.stop()); stream=null; }
-      if (actx)   { actx.close(); actx=null; }
+      _releaseMedia();
+      if (blob.size < 3000) { setS('idle'); return; } // too short — silence only
       await doSTTrest(blob);
     };
     recorder.stop();
+  } else if (chunks.length > 0) {
+    // recorder already stopped but chunks available — process directly
+    const blob = new Blob(chunks, { type:'audio/webm' });
+    _releaseMedia();
+    if (blob.size >= 3000) doSTTrest(blob);
+    else setS('idle');
+  } else {
+    // no audio at all — back to idle cleanly
+    _releaseMedia();
+    setS('idle');
   }
 }
 
@@ -685,7 +702,7 @@ async function doSTTrest(blob) {
     if (!r.ok) throw new Error('Deepgram '+r.status);
     const d = await r.json();
     const tx = d?.results?.channels?.[0]?.alternatives?.[0]?.transcript?.trim();
-    if (!tx || tx.length < 3) { storyBuf=''; setS('idle'); return; }
+    if (!tx || tx.length < 3) throw new Error('empty'); // try next STT
     onFinalTranscript(tx);
   } catch(e) {
     clearTimeout(tid);
@@ -712,7 +729,7 @@ async function doSTTgroq(blob) {
     if (!r.ok) throw new Error('Groq Whisper '+r.status);
     const d = await r.json();
     const tx = d?.text?.trim();
-    if (!tx || tx.length < 3) { storyBuf=''; setS('idle'); return; }
+    if (!tx || tx.length < 3) throw new Error('empty'); // try Cloudflare
     onFinalTranscript(tx);
   } catch(e) { clearTimeout(tid); await doSTTcloudflare(blob); }
 }
@@ -858,30 +875,35 @@ async function _streamProvider(q, p, myId) {
       clearTimeout(tid);
       if (!r.ok) continue; // try next model
 
+      // 15s hard cap on streaming — if model stalls mid-response, abort + try next
+      const streamTid = setTimeout(() => ctrl.abort(), 15000);
+
       const reader = r.body.getReader();
       const dec = new TextDecoder();
       let full = '', buf = '', lastRender = 0;
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (_reqId !== myId) { reader.cancel(); return false; }
-        buf += dec.decode(value, { stream:true });
-        const lines = buf.split('\n'); buf = lines.pop();
-        for (const line of lines) {
-          if (!line.startsWith('data:')) continue;
-          const raw = line.slice(5).trim();
-          if (raw === '[DONE]') break;
-          try {
-            const piece = JSON.parse(raw)?.choices?.[0]?.delta?.content;
-            if (piece) {
-              full += piece;
-              const now = Date.now();
-              if (now - lastRender > 50) { _renderPartial(full, p.name); lastRender = now; }
-            }
-          } catch(_) {}
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (_reqId !== myId) { reader.cancel(); clearTimeout(streamTid); return false; }
+          buf += dec.decode(value, { stream:true });
+          const lines = buf.split('\n'); buf = lines.pop();
+          for (const line of lines) {
+            if (!line.startsWith('data:')) continue;
+            const raw = line.slice(5).trim();
+            if (raw === '[DONE]') break;
+            try {
+              const piece = JSON.parse(raw)?.choices?.[0]?.delta?.content;
+              if (piece) {
+                full += piece;
+                const now = Date.now();
+                if (now - lastRender > 50) { _renderPartial(full, p.name); lastRender = now; }
+              }
+            } catch(_) {}
+          }
         }
-      }
+      } finally { clearTimeout(streamTid); }
 
       if (!full || _reqId !== myId) return false;
       showAns(q, full, 'Deepgram', p.name+' — '+mname.split('/').pop());
