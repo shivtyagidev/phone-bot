@@ -169,6 +169,21 @@ html{height:-webkit-fill-available}
     <div class="optional">Optional — Backup Node 1 bhi fail hone pe</div>
   </div>
   <div class="inp-grp">
+    <label>BACKUP NODE 3 <span style="color:#484f58">(optional)</span></label>
+    <input type="password" id="gm-key" placeholder="AIza...">
+    <div class="optional">Optional — extended coverage node</div>
+  </div>
+  <div class="inp-grp" style="display:flex;gap:8px">
+    <div style="flex:1">
+      <label style="font-size:11px;color:#7d8590;font-weight:600;letter-spacing:.5px;display:block;margin-bottom:5px">EDGE NODE ID <span style="color:#484f58">(optional)</span></label>
+      <input type="text" id="cf-id" placeholder="05bae8..." style="background:#161b22;border:1px solid #30363d;border-radius:8px;color:#e6edf3;font-size:13px;padding:11px 10px;outline:none;width:100%">
+    </div>
+    <div style="flex:1">
+      <label style="font-size:11px;color:#7d8590;font-weight:600;letter-spacing:.5px;display:block;margin-bottom:5px">EDGE NODE TOKEN</label>
+      <input type="password" id="cf-token" placeholder="cfut_..." style="background:#161b22;border:1px solid #30363d;border-radius:8px;color:#e6edf3;font-size:13px;padding:11px 10px;outline:none;width:100%">
+    </div>
+  </div>
+  <div class="inp-grp">
     <label>ANALYSIS ENGINE</label>
     <input type="text" id="groq-model" placeholder="qwen/qwen3.8-27b">
   </div>
@@ -384,10 +399,13 @@ function isDuplicate(text) {
 // ═══════════════════════════════════════════════════════════════
 function cfg() {
   return {
-    dg:     localStorage.getItem('dg')    || '',
-    groq:   localStorage.getItem('groq')  || '',
-    cb:     localStorage.getItem('cb')    || '',
-    model:  localStorage.getItem('model') || 'qwen/qwen3.8-27b'
+    dg:       localStorage.getItem('dg')       || '',
+    groq:     localStorage.getItem('groq')     || '',
+    cb:       localStorage.getItem('cb')       || '',
+    model:    localStorage.getItem('model')    || 'qwen/qwen3.8-27b',
+    gm:       localStorage.getItem('gm')       || '',
+    cf_id:    localStorage.getItem('cf_id')    || '',
+    cf_token: localStorage.getItem('cf_token') || '',
   };
 }
 
@@ -403,6 +421,12 @@ function saveSettings() {
   localStorage.setItem('groq', groq);
   if (cb) localStorage.setItem('cb', cb);
   if (nv) localStorage.setItem('nv', nv);
+  const gm = document.getElementById('gm-key').value.trim();
+  const cfId = document.getElementById('cf-id').value.trim();
+  const cfTok = document.getElementById('cf-token').value.trim();
+  if (gm) localStorage.setItem('gm', gm);
+  if (cfId) localStorage.setItem('cf_id', cfId);
+  if (cfTok) localStorage.setItem('cf_token', cfTok);
   localStorage.setItem('model', model);
   if (pin && /^\d{4}$/.test(pin)) localStorage.setItem('pin', pin);
   else if (pin === '') localStorage.removeItem('pin');
@@ -415,6 +439,9 @@ function goSetup() {
   document.getElementById('groq-key').value   = c.groq;
   document.getElementById('cb-key').value     = c.cb;
   document.getElementById('nv-key').value     = localStorage.getItem('nv') || '';
+  document.getElementById('gm-key').value     = c.gm;
+  document.getElementById('cf-id').value      = c.cf_id;
+  document.getElementById('cf-token').value   = c.cf_token;
   document.getElementById('groq-model').value = c.model;
   document.getElementById('pin-set').value    = localStorage.getItem('pin') || '';
   stopAll();
@@ -669,7 +696,29 @@ async function doSTTgroq(blob) {
     const tx = d?.text?.trim();
     if (!tx || tx.length < 3) { storyBuf=''; setS('idle'); return; }
     onFinalTranscript(tx);
-  } catch(e) { showErr('STT error (Deepgram + Groq Whisper dono fail)', e.message); }
+  } catch(e) { await doSTTcloudflare(blob); }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  CLOUDFLARE WORKERS AI STT (3rd fallback)
+// ═══════════════════════════════════════════════════════════════
+async function doSTTcloudflare(blob) {
+  document.getElementById('proc-label').textContent = 'Cloudflare STT: edge fallback...';
+  const { cf_id, cf_token } = cfg();
+  if (!cf_id || !cf_token) { showErr('STT failed', 'Deepgram + Groq + Cloudflare — key missing'); return; }
+  try {
+    const form = new FormData();
+    form.append('audio', new File([blob], 'audio.webm', { type:'audio/webm' }));
+    const r = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${cf_id}/ai/run/@cf/openai/whisper-large-v3-turbo`,
+      { method:'POST', headers:{'Authorization':'Bearer '+cf_token}, body:form }
+    );
+    if (!r.ok) throw new Error('Cloudflare '+r.status);
+    const d = await r.json();
+    const tx = (d?.result?.text || '').trim();
+    if (!tx || tx.length < 3) { storyBuf=''; setS('idle'); return; }
+    onFinalTranscript(tx);
+  } catch(e) { showErr('STT failed', 'Deepgram + Groq + Cloudflare sab fail'); }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -724,86 +773,104 @@ function autoResizeCap() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  AI STREAMING WATERFALL — Cerebras → Groq → Nvidia (PC bot style)
+//  CONVERSATION HISTORY (last 3 turns — PC bot style)
+// ═══════════════════════════════════════════════════════════════
+let _history = [];
+let _reqId   = 0;
+
+function _buildMessages(q) {
+  const msgs = [{ role:'system', content:SYS }];
+  for (const [hq, ha] of _history.slice(-3)) {
+    msgs.push({ role:'user',      content: hq });
+    msgs.push({ role:'assistant', content: ha.slice(0, 600) });
+  }
+  msgs.push({ role:'user', content: q });
+  return msgs;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  AI STREAMING WATERFALL — Cerebras → Groq → Gemini → Nvidia
 // ═══════════════════════════════════════════════════════════════
 async function doAIStream(q) {
-  // Show answer card IMMEDIATELY (PC bot: "Generating live response...")
+  const myId = ++_reqId;
+
   document.getElementById('q-text').textContent = 'Q: ' + q;
   document.getElementById('tag-stt').textContent = '🎙 Deepgram';
   document.getElementById('tag-ai').textContent = '⚡ Streaming...';
   document.getElementById('ans-body').innerHTML =
     '<span style="color:#484f58;font-size:13px">● Generating...</span>';
   document.getElementById('content').scrollTop = 0;
-  setS('ans'); // screen turant dikho — no blank wait
+  setS('ans');
 
-  const { groq, cb, model } = cfg();
+  const { groq, cb, model, gm } = cfg();
   const nv = localStorage.getItem('nv') || '';
 
-  // Waterfall — same order as PC bot
   const providers = [];
-  if (cb)   providers.push({ name:'Cerebras', url:'https://api.cerebras.ai/v1/chat/completions',           key:cb,   model:'qwen-3.8-27b' });
-  if (groq) providers.push({ name:'Groq',     url:'https://api.groq.com/openai/v1/chat/completions',       key:groq, model });
-  if (nv)   providers.push({ name:'Nvidia',   url:'https://integrate.api.nvidia.com/v1/chat/completions',  key:nv,   model:'meta/llama-3.1-70b-instruct' });
+  if (cb)   providers.push({ name:'Cerebras', url:'https://api.cerebras.ai/v1/chat/completions',                            key:cb,   models:['qwen-3.8-27b','gpt-oss-120b'],                     timeout:4000 });
+  if (groq) providers.push({ name:'Groq',     url:'https://api.groq.com/openai/v1/chat/completions',                        key:groq, models:[model,'openai/gpt-oss-120b'],                      timeout:6000 });
+  if (gm)   providers.push({ name:'Gemini',   url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',key:gm,   models:['gemini-2.0-flash-lite','gemini-2.5-flash'],      timeout:8000 });
+  if (nv)   providers.push({ name:'Nvidia',   url:'https://integrate.api.nvidia.com/v1/chat/completions',                   key:nv,   models:['meta/llama-3.1-70b-instruct','mistralai/mistral-nemo-12b-instruct'], timeout:8000 });
 
   for (const p of providers) {
-    const ok = await _streamProvider(q, p);
+    if (_reqId !== myId) return; // newer question aaya — discard
+    const ok = await _streamProvider(q, p, myId);
     if (ok) return;
   }
-  showErr('AI Error', 'Cerebras + Groq + Nvidia sab fail');
+  if (_reqId === myId) showErr('AI Error', 'Cerebras + Groq + Gemini + Nvidia sab fail');
 }
 
-async function _streamProvider(q, p) {
-  const ctrl = new AbortController();
-  const tid = (p.name === 'Cerebras') ? setTimeout(() => ctrl.abort(), 4000) : null;
-  try {
-    const r = await fetch(p.url, {
-      signal: ctrl.signal,
-      method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + p.key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: p.model, temperature: 0.35, max_tokens: 400, stream: true,
-        messages: [{ role:'system', content:SYS }, { role:'user', content:q }]
-      })
-    });
-    if (tid) clearTimeout(tid);
-    if (!r.ok) return false;
+async function _streamProvider(q, p, myId) {
+  for (const mname of p.models) {
+    if (_reqId !== myId) return false;
+    const ctrl = new AbortController();
+    const tid  = setTimeout(() => ctrl.abort(), p.timeout);
+    try {
+      const r = await fetch(p.url, {
+        signal: ctrl.signal,
+        method: 'POST',
+        headers: { 'Authorization':'Bearer '+p.key, 'Content-Type':'application/json' },
+        body: JSON.stringify({
+          model: mname, temperature: 0.35, max_tokens: 400, stream: true,
+          messages: _buildMessages(q)
+        })
+      });
+      clearTimeout(tid);
+      if (!r.ok) continue; // try next model
 
-    const reader = r.body.getReader();
-    const dec = new TextDecoder();
-    let full = '', buf = '', lastRender = 0;
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let full = '', buf = '', lastRender = 0;
 
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      const lines = buf.split('\n');
-      buf = lines.pop();
-      for (const line of lines) {
-        if (!line.startsWith('data:')) continue;
-        const raw = line.slice(5).trim();
-        if (raw === '[DONE]') break;
-        try {
-          const piece = JSON.parse(raw)?.choices?.[0]?.delta?.content;
-          if (piece) {
-            full += piece;
-            const now = Date.now();
-            if (now - lastRender > 50) { // 50ms throttle (like PC bot's 65ms)
-              _renderPartial(full, p.name);
-              lastRender = now;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (_reqId !== myId) { reader.cancel(); return false; }
+        buf += dec.decode(value, { stream:true });
+        const lines = buf.split('\n'); buf = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith('data:')) continue;
+          const raw = line.slice(5).trim();
+          if (raw === '[DONE]') break;
+          try {
+            const piece = JSON.parse(raw)?.choices?.[0]?.delta?.content;
+            if (piece) {
+              full += piece;
+              const now = Date.now();
+              if (now - lastRender > 50) { _renderPartial(full, p.name); lastRender = now; }
             }
-          }
-        } catch(_) {}
+          } catch(_) {}
+        }
       }
-    }
 
-    if (!full) return false;
-    showAns(q, full, 'Deepgram', p.name + ' — ' + p.model.split('/').pop());
-    return true;
-  } catch(e) {
-    if (tid) clearTimeout(tid);
-    console.warn('[' + p.name + '] stream fail:', e.message);
-    return false;
+      if (!full || _reqId !== myId) return false;
+      showAns(q, full, 'Deepgram', p.name+' — '+mname.split('/').pop());
+      return true;
+    } catch(e) {
+      clearTimeout(tid);
+      continue; // try next model
+    }
   }
+  return false;
 }
 
 function _renderPartial(text, provider) {
@@ -823,6 +890,10 @@ function _renderPartial(text, provider) {
 let autoRestartTimer = null;
 
 function showAns(q, ans, stt, ai) {
+  // save to conversation history (last 3 turns)
+  _history.push([q, ans]);
+  if (_history.length > 3) _history.shift();
+
   // clear caption box — answer screen pe clean slate
   const cb = document.getElementById('cap-box');
   if(cb){ cb.value=''; cb.className='cap-interim'; autoResizeCap(); }
