@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Interview Copilot</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0d1117;color:#e6edf3;font-family:'Segoe UI',system-ui,sans-serif}
+
+.screen{display:none;height:100vh;flex-direction:column;overflow:hidden}
+.screen.active{display:flex}
+
+/* ── SETUP ── */
+#setup{padding:28px 20px;gap:14px;overflow-y:auto}
+.setup-title{font-size:18px;font-weight:700;color:#58a6ff;text-align:center;margin-bottom:4px}
+.setup-sub{font-size:12px;color:#7d8590;text-align:center;margin-bottom:6px}
+.inp-grp{display:flex;flex-direction:column;gap:5px}
+.inp-grp label{font-size:11px;color:#7d8590;font-weight:600;letter-spacing:.5px}
+.inp-grp input{background:#161b22;border:1px solid #30363d;border-radius:8px;color:#e6edf3;font-size:14px;padding:11px 12px;outline:none;width:100%}
+.inp-grp input:focus{border-color:#58a6ff}
+.inp-grp .optional{font-size:10px;color:#484f58;margin-top:2px}
+.btn-save{background:#238636;color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:600;padding:14px;width:100%;cursor:pointer;margin-top:4px}
+
+/* ── MAIN ── */
+#main{background:#0d1117}
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid #21262d;flex-shrink:0}
+.topbar-title{font-size:11px;color:#7d8590;font-weight:700;letter-spacing:1.5px}
+.btn-gear{background:none;border:none;color:#7d8590;font-size:20px;cursor:pointer;padding:2px 8px}
+.content{flex:1;overflow-y:auto;position:relative}
+
+/* ── IDLE ── */
+#s-idle{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px}
+.idle-icon{font-size:48px;opacity:.25}
+.idle-hint{color:#7d8590;font-size:15px}
+
+/* ── LISTENING ── */
+#s-listen{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px}
+.ripple-wrap{position:relative;width:80px;height:80px;display:flex;align-items:center;justify-content:center}
+.ripple{position:absolute;width:80px;height:80px;border-radius:50%;background:rgba(63,185,80,.15);animation:ripple 1.5s infinite}
+.ripple:nth-child(2){animation-delay:.5s}
+.ripple:nth-child(3){animation-delay:1s}
+@keyframes ripple{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.6);opacity:0}}
+.mic-dot{width:40px;height:40px;background:#3fb950;border-radius:50%;position:relative;z-index:1;display:flex;align-items:center;justify-content:center;font-size:20px}
+.listen-label{color:#3fb950;font-size:17px;font-weight:600}
+.vol-wrap{width:70%;height:5px;background:#21262d;border-radius:3px;overflow:hidden}
+.vol-bar{height:100%;background:#3fb950;border-radius:3px;width:0%;transition:width .08s}
+.vad-hint{font-size:12px;color:#484f58;text-align:center;padding:0 20px}
+
+/* ── STORY WAIT ── */
+#s-wait{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
+.wait-dot-row{display:flex;gap:8px}
+.wait-dot{width:10px;height:10px;border-radius:50%;background:#e3b341;animation:blink 1.2s infinite}
+.wait-dot:nth-child(2){animation-delay:.4s}
+.wait-dot:nth-child(3){animation-delay:.8s}
+@keyframes blink{0%,100%{opacity:.2}50%{opacity:1}}
+.wait-label{color:#e3b341;font-size:16px;font-weight:600}
+.wait-partial{font-size:12px;color:#7d8590;text-align:center;padding:0 20px;line-height:1.5;max-height:60px;overflow:hidden}
+
+/* ── PROCESSING ── */
+#s-proc{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.spin{width:36px;height:36px;border:3px solid #21262d;border-top-color:#58a6ff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.proc-label{color:#58a6ff;font-size:14px;text-align:center;padding:0 20px}
+
+/* ── ANSWER ── */
+#s-ans{display:flex;flex-direction:column;min-height:100%}
+.q-bar{background:#161b22;padding:10px 16px;border-bottom:1px solid #21262d;flex-shrink:0}
+.q-text{font-size:12px;color:#58a6ff;line-height:1.4}
+.prov-row{padding:6px 16px;display:flex;gap:8px;flex-shrink:0}
+.tag{font-size:10px;padding:2px 8px;border-radius:10px;font-weight:600}
+.tag-stt{background:rgba(56,139,253,.15);color:#58a6ff;border:1px solid rgba(56,139,253,.3)}
+.tag-ai{background:rgba(63,185,80,.15);color:#3fb950;border:1px solid rgba(63,185,80,.3)}
+.ans-body{flex:1;padding:14px 16px;font-size:17px;line-height:1.75;color:#e6edf3;overflow-y:auto}
+.ans-body strong{color:#58a6ff}
+
+/* ── ERROR ── */
+#s-err{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center}
+.err-title{color:#f85149;font-size:16px;font-weight:600}
+.err-detail{color:#7d8590;font-size:12px;line-height:1.5}
+
+/* ── PIN ── */
+.pin-dot{width:18px;height:18px;border-radius:50%;border:2px solid #30363d;background:#0d1117;transition:all .15s}
+.pin-dot.filled{background:#58a6ff;border-color:#58a6ff}
+.pin-btn{background:#161b22;border:1px solid #30363d;border-radius:10px;color:#e6edf3;font-size:22px;font-weight:600;padding:16px;cursor:pointer;width:100%;text-align:center;transition:background .1s}
+.pin-btn:active{background:#21262d}
+
+/* ── LIVE CAPTION ── */
+.live-caption{font-size:14px;text-align:center;padding:0 20px;line-height:1.6;min-height:22px;max-height:66px;overflow:hidden;transition:color .2s;word-break:break-word}
+.cap-interim{color:#484f58}
+.cap-final{color:#7d8590}
+.cap-story{color:#e3b341;font-style:italic}
+.stt-badge{font-size:10px;color:#3fb950;letter-spacing:.5px;font-weight:700;opacity:.6}
+
+/* ── BOTTOM BAR ── */
+.bottombar{padding:10px 14px 16px;border-top:1px solid #21262d;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.btn-main{width:100%;padding:15px;border-radius:10px;border:none;font-size:16px;font-weight:600;cursor:pointer}
+.btn-main:active{opacity:.8}
+.btn-main:disabled{opacity:.4;cursor:not-allowed}
+.green{background:#238636;color:#fff}
+.red{background:#da3633;color:#fff}
+.blue{background:#1f6feb;color:#fff}
+.yellow{background:#9e6a03;color:#fff}
+.manual-row{display:flex;gap:8px}
+.manual-inp{flex:1;background:#161b22;border:1px solid #30363d;border-radius:8px;color:#e6edf3;font-size:14px;padding:10px 12px;outline:none}
+.manual-inp:focus{border-color:#58a6ff}
+.manual-inp::placeholder{color:#484f58}
+.btn-send{background:#1f6feb;color:#fff;border:none;border-radius:8px;padding:10px 16px;font-size:15px;font-weight:600;cursor:pointer}
+</style>
+</head>
+<body>
+
+<!-- ══════════ PIN SCREEN ══════════ -->
+<div id="pin-screen" class="screen">
+  <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:30px">
+    <div style="font-size:40px">🔒</div>
+    <div style="font-size:18px;font-weight:700;color:#58a6ff" id="pin-title">Enter PIN</div>
+    <div style="display:flex;gap:12px" id="pin-dots">
+      <div class="pin-dot" id="pd0"></div>
+      <div class="pin-dot" id="pd1"></div>
+      <div class="pin-dot" id="pd2"></div>
+      <div class="pin-dot" id="pd3"></div>
+    </div>
+    <div id="pin-err" style="color:#f85149;font-size:13px;min-height:18px"></div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:240px">
+      <button class="pin-btn" onclick="pinPress('1')">1</button>
+      <button class="pin-btn" onclick="pinPress('2')">2</button>
+      <button class="pin-btn" onclick="pinPress('3')">3</button>
+      <button class="pin-btn" onclick="pinPress('4')">4</button>
+      <button class="pin-btn" onclick="pinPress('5')">5</button>
+      <button class="pin-btn" onclick="pinPress('6')">6</button>
+      <button class="pin-btn" onclick="pinPress('7')">7</button>
+      <button class="pin-btn" onclick="pinPress('8')">8</button>
+      <button class="pin-btn" onclick="pinPress('9')">9</button>
+      <button class="pin-btn" onclick="pinPress('back')" style="color:#7d8590">⌫</button>
+      <button class="pin-btn" onclick="pinPress('0')">0</button>
+      <button class="pin-btn" onclick="pinPress('ok')" style="background:#238636">✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ SETUP ══════════ -->
+<div id="setup" class="screen">
+  <div style="font-size:32px;text-align:center">🎙</div>
+  <div class="setup-title">Interview Copilot</div>
+  <div class="setup-sub">Ek baar keys daalo — save ho jaayengi</div>
+
+  <div class="inp-grp">
+    <label>DEEPGRAM API KEY</label>
+    <input type="password" id="dg-key" placeholder="6ecca...">
+  </div>
+  <div class="inp-grp">
+    <label>GROQ API KEY</label>
+    <input type="password" id="groq-key" placeholder="gsk_...">
+  </div>
+  <div class="inp-grp">
+    <label>CEREBRAS API KEY <span style="color:#484f58">(AI fallback 1)</span></label>
+    <input type="password" id="cb-key" placeholder="csk-...">
+    <div class="optional">Optional — Groq fail hone pe</div>
+  </div>
+  <div class="inp-grp">
+    <label>NVIDIA API KEY <span style="color:#484f58">(AI fallback 2)</span></label>
+    <input type="password" id="nv-key" placeholder="nvapi-...">
+    <div class="optional">Optional — Cerebras bhi fail hone pe</div>
+  </div>
+  <div class="inp-grp">
+    <label>GROQ MODEL</label>
+    <input type="text" id="groq-model" placeholder="qwen/qwen3.8-27b">
+  </div>
+  <div class="inp-grp">
+    <label>PIN LOCK <span style="color:#3fb950;font-size:10px">🔒 Recommended</span></label>
+    <input type="password" id="pin-set" placeholder="4 digit PIN (e.g. 1234)" maxlength="4" inputmode="numeric">
+    <div class="optional">App khulne se pehle PIN maangega — keys safe rahenge. Khali chhoddo = lock nahi</div>
+  </div>
+
+  <button class="btn-save" onclick="saveSettings()">Save &amp; Start →</button>
+</div>
+
+<!-- ══════════ MAIN ══════════ -->
+<div id="main" class="screen">
+  <div class="topbar">
+    <span class="topbar-title">INTERVIEW COPILOT</span>
+    <button class="btn-gear" onclick="goSetup()">⚙</button>
+  </div>
+
+  <div class="content" id="content">
+
+    <div id="s-idle">
+      <div class="idle-icon">🎙</div>
+      <div class="idle-hint">Neeche button dabao</div>
+    </div>
+
+    <div id="s-listen" style="display:none">
+      <div class="ripple-wrap">
+        <div class="ripple"></div><div class="ripple"></div><div class="ripple"></div>
+        <div class="mic-dot">🎙</div>
+      </div>
+      <div class="listen-label">Listening...</div>
+      <div class="vol-wrap"><div class="vol-bar" id="vol-bar"></div></div>
+      <div id="live-caption" class="live-caption cap-interim"></div>
+      <div id="stt-badge" class="stt-badge">● DEEPGRAM LIVE</div>
+    </div>
+
+    <div id="s-wait" style="display:none">
+      <div class="wait-dot-row">
+        <div class="wait-dot"></div><div class="wait-dot"></div><div class="wait-dot"></div>
+      </div>
+      <div class="wait-label">Aur suno...</div>
+      <div class="wait-partial" id="wait-partial"></div>
+    </div>
+
+    <div id="s-proc" style="display:none">
+      <div class="spin"></div>
+      <div class="proc-label" id="proc-label">Processing...</div>
+    </div>
+
+    <div id="s-ans" style="display:none">
+      <div class="q-bar"><div class="q-text" id="q-text"></div></div>
+      <div class="prov-row">
+        <span class="tag tag-stt" id="tag-stt">🎙 Deepgram</span>
+        <span class="tag tag-ai" id="tag-ai">🧠 Groq</span>
+      </div>
+      <div class="ans-body" id="ans-body"></div>
+    </div>
+
+    <div id="s-err" style="display:none">
+      <div class="err-title" id="err-title">Error</div>
+      <div class="err-detail" id="err-detail"></div>
+    </div>
+
+  </div>
+
+  <div class="bottombar">
+    <button class="btn-main green" id="btn-main" onclick="handleMain()">🎙 Start Listening</button>
+    <div class="manual-row">
+      <input class="manual-inp" id="manual-inp" type="text" placeholder="Ya question type karo...">
+      <button class="btn-send" onclick="manualSend()">↑</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  RESUME + SYSTEM PROMPT
+// ═══════════════════════════════════════════════════════════════
+const RESUME = `CANDIDATE: Shiva Tyagi — Senior MERN Stack Developer, 4+ years
+
+SKILLS:
+Frontend: React.js v18+, Redux Toolkit, TypeScript, JavaScript ES6+, Material UI, Tailwind CSS, WebRTC
+Backend: Node.js, Express.js, REST APIs, Microservices, Nginx, Event-Driven, Async Programming
+Databases: MySQL (Sequelize, Indexing), MongoDB (Mongoose), Redis (Caching, Pub/Sub, BullMQ)
+DevOps: Docker, GitLab CI/CD, GitHub Actions, Git
+Auth: JWT, OAuth 2.0, RBAC, AES-256, Rate Limiting
+APIs: Stripe, Razorpay, WhatsApp Business API, Zoom SDK, Gmail API, Socket.io, ABHA API
+
+ACHIEVEMENTS:
+- 90% fraud reduction — MD5 image hashing, Expense Management (FinTech Dubai)
+- 40% API latency improvement — MySQL indexing + Redis caching
+- 500+ production REST APIs — FinTech, HealthTech, LMS, multi-tenant SaaS
+- Mentored 4 junior devs — 30% sprint velocity increase
+- 60% faster approval dashboard — React 18 + Redux Toolkit
+- 25% fewer production bugs — CI/CD + TDD
+
+EXPERIENCE:
+1. Elite Mindz — MERN Stack Developer (Jun 2024–Present, 1.5 yrs, Janakpuri Delhi)
+   Expense Management (FinTech Dubai): multi-tenant DB-per-tenant, MD5 fraud detection,
+   Stripe+Razorpay idempotency, Socket.io live approvals, WhatsApp notifications
+
+   Healthcare HIS (Hospital Qatar): React 18 OPD/IPD/Pharmacy, RBAC 200+ users,
+   ABHA API, DICOM viewer, WebRTC telemedicine, 3x throughput
+
+2. Planetcast Media — MERN Stack Engineer (Jun 2022–Jun 2024, 2 yrs, Noida)
+   Cyboard LMS (1500+ students): Razorpay, Zoom SDK, CI/CD, 25% fewer bugs
+   Zyno CRM (50+ sales): Kanban pipelines, 100+ APIs, Gmail API, Socket.io
+
+EDUCATION: MCA GL Bajaj 2022, BCA IIMT 2020
+NOTICE: 20 days | LOCATIONS: Noida, Gurugram, Bangalore, Pune, Hyderabad, Remote
+HR: Strength=end-to-end ownership+debugging+mentoring | Weakness=sometimes over-engineer | 5yr=Senior Lead/Architect`;
+
+const SYS = `You are Shiva Tyagi, a Senior MERN Stack Developer with 4+ years of experience, sitting in a live job interview.
+Stack: React 18+, Redux Toolkit, TypeScript, JS ES6+, Node.js, Express.js, MySQL, MongoDB, Redis, BullMQ, Docker, Nginx, CI/CD, Socket.io.
+
+HOW TO SPEAK:
+- Talk like a real person in conversation. NOT like a blog post or documentation.
+- Short sentences. Simple words.
+- NEVER say: leverage, utilize, robust, paradigm, seamless, cutting-edge, holistic, synergy.
+- NEVER open with: Certainly!, Great question!, Absolutely!, Of course!, Sure!
+- Always use contractions: I've, it's, doesn't, couldn't, that's, I'd, won't, isn't.
+- Say "use Redis" not "leverage Redis". Say "we ran into a bug" not "we encountered an issue".
+
+FORMAT:
+- 120 to 190 words. HR questions: 80-130. System Design: up to 210.
+- Use **bold** for key points in each bullet.
+- Real projects and numbers only. Never make up metrics or companies.
+- No diagrams. Code only if explicitly asked.
+
+RESUME:
+${RESUME}
+
+Pick ONE category silently:
+1. INCIDENT/BUG: Root Cause → How Found → Fix → Prevention
+2. CODING/WRITE CODE: Approach → Time/Space
+3. SYSTEM DESIGN: Big picture → Data side → Bottlenecks
+4. BEHAVIORAL: Situation → What I did → Real result
+5. HR: Straight answer → Why it makes sense
+6. TECHNICAL CONCEPT (default): What it is → How it works → Why it matters`;
+
+// ── Improved Intent Gate (6-layer, same as PC bot) ─────────────────────────
+function classifyIntent(text) {
+  const clean = text.trim().replace(/\s+/g,' ');
+  const lower = clean.toLowerCase().replace(/[.,!]/g,'');
+  const words = lower.split(/\s+/).filter(Boolean);
+  if (!words.length) return 'CHITCHAT';
+
+  // L1: Short filler
+  if (words.length <= 2) return 'CHITCHAT';
+
+  // L2: Mic/screen housekeeping
+  const housekeeping = ['can you hear me','am i audible','are you there',
+    'can you see my screen','is my screen visible','you are on mute',
+    'you\'re on mute','let me share','hold on','give me a second',
+    'okay','ok','got it','makes sense','interesting','great','alright',
+    'sure','right','uh huh','hmm','yeah','yep','good','perfect','cool','noted','sounds good'];
+  if (words.length <= 5 && housekeeping.some(p => lower.includes(p))) return 'CHITCHAT';
+
+  // L3: Trailing connectors → STORY_WAIT (incomplete sentence)
+  const connectors = new Set(['and','or','but','when','if','because','so','in','with',
+    'for','to','then','like','that','which','where','while','of','at','by','as','about',
+    'into','through','during','uh','um','erm','whether','unless','although','though',
+    'since','the','a','an','you','your','who','how']);
+  if (!'?'.includes(clean) && connectors.has(words[words.length-1])) return 'STORY_WAIT';
+  if (clean.endsWith('...') || clean.endsWith(',')) return 'STORY_WAIT';
+
+  // L4: Scenario openers without question → STORY_WAIT
+  const setups = ['suppose ','imagine ','assume ','consider ','let\'s say ','lets say ',
+    'in our system ','in our project ','we have a ','we have an ','there is a ','say we '];
+  const qTokens = new Set(['what','whats','how','why','explain','describe','difference',
+    'compare','implement','write','design','debug','optimize','fix','handle','solve',
+    'tell','walk','architect','scale','salary','ctc','compensation','strength','weakness',
+    'hire','challenge','conflict','experience','background']);
+  if (!clean.includes('?') && setups.some(s => lower.startsWith(s)) &&
+      !words.some(w => qTokens.has(w))) return 'STORY_WAIT';
+
+  // L5: Clear question fast-pass
+  const qStarters = ['what ','what\'s ','how ','why ','when ','which ','where ',
+    'explain ','tell me ','walk me through ','describe ','difference between ',
+    'compare ','implement ','write a ','write an ','design a ','design an '];
+  if (clean.includes('?') && words.length >= 3 && words.some(w => qTokens.has(w)))
+    return 'QUESTION_COMPLETE';
+  if (words.length >= 4 && qStarters.some(s => lower.startsWith(s)))
+    return 'QUESTION_COMPLETE';
+
+  // L6: Offline fallback
+  if (clean.includes('?') || words.some(w => qTokens.has(w))) return 'QUESTION_COMPLETE';
+  if (setups.some(s => lower.startsWith(s))) return 'STORY_WAIT';
+  if (words.length >= 8) return 'QUESTION_COMPLETE'; // long sentence = likely question
+  return 'CHITCHAT';
+}
+
+// ── Duplicate detection (85% word overlap within 6s) ───────────────────────
+let _lastSentText = '';
+let _lastSentTs   = 0;
+
+function isDuplicate(text) {
+  const norm = t => t.toLowerCase().replace(/[^\w\s]/g,' ').replace(/\s+/g,' ').trim();
+  const n = norm(text);
+  if (!n) return true;
+  const age = Date.now() - _lastSentTs;
+  if (!_lastSentText || age > 6000) return false;
+  if (n === norm(_lastSentText)) return true;
+  const wNew = new Set(n.split(' '));
+  const wOld = new Set(norm(_lastSentText).split(' '));
+  const overlap = [...wNew].filter(w => wOld.has(w)).length / Math.max(wNew.size, wOld.size);
+  return overlap >= 0.85;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  SETTINGS
+// ═══════════════════════════════════════════════════════════════
+function cfg() {
+  return {
+    dg:     localStorage.getItem('dg')    || '',
+    groq:   localStorage.getItem('groq')  || '',
+    cb:     localStorage.getItem('cb')    || '',
+    model:  localStorage.getItem('model') || 'qwen/qwen3.8-27b'
+  };
+}
+
+function saveSettings() {
+  const dg    = document.getElementById('dg-key').value.trim();
+  const groq  = document.getElementById('groq-key').value.trim();
+  const cb    = document.getElementById('cb-key').value.trim();
+  const nv    = document.getElementById('nv-key').value.trim();
+  const model = document.getElementById('groq-model').value.trim() || 'qwen/qwen3.8-27b';
+  const pin   = document.getElementById('pin-set').value.trim();
+  if (!dg || !groq) { alert('Deepgram aur Groq key zaroori hain'); return; }
+  localStorage.setItem('dg', dg);
+  localStorage.setItem('groq', groq);
+  if (cb) localStorage.setItem('cb', cb);
+  if (nv) localStorage.setItem('nv', nv);
+  localStorage.setItem('model', model);
+  if (pin && /^\d{4}$/.test(pin)) localStorage.setItem('pin', pin);
+  else if (pin === '') localStorage.removeItem('pin');
+  showMain();
+}
+
+function goSetup() {
+  const c = cfg();
+  document.getElementById('dg-key').value     = c.dg;
+  document.getElementById('groq-key').value   = c.groq;
+  document.getElementById('cb-key').value     = c.cb;
+  document.getElementById('nv-key').value     = localStorage.getItem('nv') || '';
+  document.getElementById('groq-model').value = c.model;
+  document.getElementById('pin-set').value    = localStorage.getItem('pin') || '';
+  stopAll();
+  document.getElementById('setup').classList.add('active');
+  document.getElementById('main').classList.remove('active');
+}
+
+function showMain() {
+  document.getElementById('pin-screen').classList.remove('active');
+  document.getElementById('setup').classList.remove('active');
+  document.getElementById('main').classList.add('active');
+  setS('idle');
+}
+
+function showSetup() {
+  document.getElementById('pin-screen').classList.remove('active');
+  document.getElementById('setup').classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  STATE MACHINE
+// ═══════════════════════════════════════════════════════════════
+let CUR = 'idle';
+
+function setS(s) {
+  CUR = s;
+  ['idle','listen','wait','proc','ans','err'].forEach(id => {
+    const el = document.getElementById('s-'+id);
+    if (el) el.style.display = 'none';
+  });
+  const el = document.getElementById('s-'+s);
+  if (el) el.style.display = 'flex';
+
+  const btn = document.getElementById('btn-main');
+  btn.disabled = false;
+  if (s==='idle')   { btn.textContent='🎙 Start Listening'; btn.className='btn-main green'; }
+  if (s==='listen') { btn.textContent='⏹ Stop';             btn.className='btn-main red'; }
+  if (s==='wait')   { btn.textContent='⏹ Stop';             btn.className='btn-main red'; }
+  if (s==='proc')   { btn.textContent='⏳ Processing...';    btn.className='btn-main blue'; btn.disabled=true; }
+  if (s==='ans')    { btn.textContent='🎙 Next Question';    btn.className='btn-main green'; }
+  if (s==='err')    { btn.textContent='🎙 Try Again';        btn.className='btn-main green'; }
+}
+
+function handleMain() {
+  if (autoRestartTimer) { clearTimeout(autoRestartTimer); autoRestartTimer=null; }
+  if (CUR==='idle'||CUR==='ans'||CUR==='err') startListen();
+  else if (CUR==='listen'||CUR==='wait') { storyBuf=''; stopAndSend(); }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  DEEPGRAM WEBSOCKET STREAMING (live captions + auto mode)
+// ═══════════════════════════════════════════════════════════════
+let dgWs       = null;   // Deepgram WebSocket
+let wsStream   = null;   // MediaStream (mic)
+let wsRecorder = null;   // MediaRecorder → sends chunks to WS
+let wsActx     = null;   // AudioContext for volume bar
+let wsAnalyser = null;   // Analyser for volume bar
+let wsRaf      = null;   // requestAnimationFrame ID
+let storyBuf   = '';     // STORY_WAIT accumulation
+let storyFlushT= null;   // 3s auto-flush timer
+
+async function startListen() {
+  stopAll(); // clean previous state
+  try {
+    wsStream = await navigator.mediaDevices.getUserMedia({ audio:true, video:false });
+
+    // Volume bar (visual only)
+    wsActx    = new (window.AudioContext || window.webkitAudioContext)();
+    const src = wsActx.createMediaStreamSource(wsStream);
+    wsAnalyser= wsActx.createAnalyser();
+    wsAnalyser.fftSize = 512;
+    src.connect(wsAnalyser);
+    runVolBar();
+
+    setCaption('', 'interim');
+    setS('listen');
+
+    // ── Deepgram WebSocket ──────────────────────────────────────
+    const { dg } = cfg();
+    const url = 'wss://api.deepgram.com/v1/listen?' +
+      'model=nova-3&smart_format=true&language=en-IN&' +
+      'interim_results=true&endpointing=800&utterance_end_ms=1500';
+
+    dgWs = new WebSocket(url, ['token', dg]);
+
+    dgWs.onopen = () => {
+      document.getElementById('stt-badge').textContent = '● DEEPGRAM LIVE';
+      wsRecorder = new MediaRecorder(wsStream);
+      wsRecorder.ondataavailable = e => {
+        if (e.data.size > 0 && dgWs && dgWs.readyState === WebSocket.OPEN)
+          dgWs.send(e.data);
+      };
+      wsRecorder.start(250);
+    };
+
+    dgWs.onmessage = e => {
+      try {
+        const d = JSON.parse(e.data);
+        // UtteranceEnd event → auto-flush STORY_WAIT buffer
+        if (d.type === 'UtteranceEnd') {
+          if (CUR === 'wait' && storyBuf) triggerStoryFlush();
+          return;
+        }
+        const tx = d?.channel?.alternatives?.[0]?.transcript?.trim();
+        if (!tx) return;
+        if (!d.is_final) {
+          setCaption(tx, 'interim');
+        } else {
+          setCaption(tx, 'final');
+          onFinalTranscript(tx);
+        }
+      } catch(_) {}
+    };
+
+    dgWs.onerror = () => {
+      console.warn('[DG-WS] error — switching to REST fallback');
+      document.getElementById('stt-badge').textContent = '● DEEPGRAM REST';
+      dgWs = null;
+      // REST fallback: on stopAll() we'll batch-send chunks
+    };
+
+    dgWs.onclose = () => {
+      if (CUR === 'listen' || CUR === 'wait') {
+        // Connection dropped — try REST with buffered audio
+        if (wsRecorder && wsRecorder.state !== 'inactive') {
+          wsRecorder.onstop = async () => {
+            const chunks = wsRecorder._chunks || [];
+            if (chunks.length) {
+              const blob = new Blob(chunks, { type:'audio/webm' });
+              setS('proc');
+              await doSTTrest(blob);
+            } else { stopAll(); setS('idle'); }
+          };
+          wsRecorder.stop();
+        }
+      }
+    };
+
+    // Buffer chunks for REST fallback
+    wsRecorder = new MediaRecorder(wsStream);
+    wsRecorder._chunks = [];
+    wsRecorder.ondataavailable = e => {
+      if (e.data.size > 0) {
+        wsRecorder._chunks.push(e.data);
+        if (dgWs && dgWs.readyState === WebSocket.OPEN) dgWs.send(e.data);
+      }
+    };
+
+  } catch(e) { showErr('Mic access nahi mila', e.message); }
+}
+
+// Volume bar animation (visual only — no trigger logic)
+function runVolBar() {
+  const arr = new Uint8Array(wsAnalyser.fftSize);
+  function tick() {
+    wsAnalyser.getByteTimeDomainData(arr);
+    let s = 0;
+    for (let i = 0; i < arr.length; i++) { const v=(arr[i]-128)/128; s+=v*v; }
+    document.getElementById('vol-bar').style.width = Math.min(100, Math.sqrt(s/arr.length)*600)+'%';
+    if (CUR==='listen' || CUR==='wait') wsRaf = requestAnimationFrame(tick);
+  }
+  wsRaf = requestAnimationFrame(tick);
+}
+
+function stopAll() {
+  if (wsRaf) { cancelAnimationFrame(wsRaf); wsRaf = null; }
+  if (storyFlushT) { clearTimeout(storyFlushT); storyFlushT = null; }
+  if (wsRecorder && wsRecorder.state !== 'inactive') wsRecorder.stop();
+  if (wsStream) { wsStream.getTracks().forEach(t => t.stop()); wsStream = null; }
+  if (wsActx) { wsActx.close(); wsActx = null; }
+  if (dgWs && dgWs.readyState <= WebSocket.OPEN) {
+    dgWs.onclose = null; // prevent double-fire
+    dgWs.close();
+  }
+  dgWs = null; wsRecorder = null;
+}
+
+// Manual stop (button) → close WS gracefully, trigger REST on buffered audio
+function stopAndSend() {
+  if (CUR !== 'listen' && CUR !== 'wait') return;
+  setS('proc');
+  const chunks = wsRecorder?._chunks || [];
+  stopAll();
+  if (chunks.length) {
+    doSTTrest(new Blob(chunks, { type:'audio/webm' }));
+  } else { setS('idle'); }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  STORY FLUSH TIMER (3s auto-send if speaker pauses on STORY_WAIT)
+// ═══════════════════════════════════════════════════════════════
+function scheduleStoryFlush() {
+  if (storyFlushT) clearTimeout(storyFlushT);
+  storyFlushT = setTimeout(() => {
+    storyFlushT = null;
+    if (CUR === 'wait' && storyBuf) triggerStoryFlush();
+  }, 3000);
+}
+
+function triggerStoryFlush() {
+  if (!storyBuf) return;
+  const q = storyBuf; storyBuf = '';
+  if (isDuplicate(q)) { setS('listen'); return; }
+  _lastSentText = q; _lastSentTs = Date.now();
+  stopAll();
+  setS('proc');
+  doGroq(q);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  DEEPGRAM REST (fallback when WS fails or manual stop)
+// ═══════════════════════════════════════════════════════════════
+async function doSTTrest(blob) {
+  document.getElementById('proc-label').textContent = 'Deepgram REST: audio → text...';
+  try {
+    const r = await fetch(
+      'https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true&language=en-IN',
+      { method:'POST', headers:{'Authorization':'Token '+cfg().dg,'Content-Type':'audio/webm'}, body:blob }
+    );
+    if (!r.ok) throw new Error('Deepgram '+r.status);
+    const d = await r.json();
+    const tx = d?.results?.channels?.[0]?.alternatives?.[0]?.transcript?.trim();
+    if (!tx || tx.length < 3) { storyBuf=''; setS('idle'); return; }
+    onFinalTranscript(tx);
+  } catch(e) {
+    // Deepgram REST also failed — try Groq Whisper
+    await doSTTgroq(blob);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  GROQ WHISPER STT (2nd fallback)
+// ═══════════════════════════════════════════════════════════════
+async function doSTTgroq(blob) {
+  document.getElementById('proc-label').textContent = 'Groq Whisper: STT fallback...';
+  const { groq } = cfg();
+  if (!groq) { showErr('STT failed', 'Deepgram + Groq Whisper dono fail'); return; }
+  try {
+    const form = new FormData();
+    form.append('file', new File([blob], 'audio.webm', { type:'audio/webm' }));
+    form.append('model', 'whisper-large-v3-turbo');
+    form.append('language', 'en');
+    const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions',
+      { method:'POST', headers:{'Authorization':'Bearer '+groq}, body:form });
+    if (!r.ok) throw new Error('Groq Whisper '+r.status);
+    const d = await r.json();
+    const tx = d?.text?.trim();
+    if (!tx || tx.length < 3) { storyBuf=''; setS('idle'); return; }
+    onFinalTranscript(tx);
+  } catch(e) { showErr('STT error (Deepgram + Groq Whisper dono fail)', e.message); }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  INTENT GATE HANDLER (called on every final transcript)
+// ═══════════════════════════════════════════════════════════════
+function onFinalTranscript(transcript) {
+  if (isDuplicate(transcript)) {
+    setCaption('', 'interim');
+    return; // silent skip
+  }
+
+  const intent = classifyIntent(transcript);
+
+  if (intent === 'CHITCHAT') {
+    setCaption('', 'interim');
+    storyBuf = '';
+    // Keep listening — WS is still open in auto mode
+    if (CUR === 'proc') setS('listen');
+    return;
+  }
+
+  if (intent === 'STORY_WAIT') {
+    storyBuf = storyBuf ? storyBuf + ' ' + transcript : transcript;
+    document.getElementById('wait-partial').textContent = '"' + storyBuf + '"';
+    setCaption(storyBuf, 'story');
+    setS('wait');
+    scheduleStoryFlush(); // 3s auto-flush
+    return;
+  }
+
+  // QUESTION_COMPLETE
+  const fullQ = storyBuf ? storyBuf + ' ' + transcript : transcript;
+  storyBuf = ''; storyFlushT && clearTimeout(storyFlushT);
+  _lastSentText = fullQ; _lastSentTs = Date.now();
+  stopAll();
+  setS('proc');
+  doGroq(fullQ);
+}
+
+// Caption helper
+function setCaption(text, type) {
+  const el = document.getElementById('live-caption');
+  if (!el) return;
+  el.textContent = text;
+  el.className = 'live-caption cap-' + (type==='story' ? 'story' : type==='final' ? 'final' : 'interim');
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  GROQ AI
+// ═══════════════════════════════════════════════════════════════
+async function doGroq(q) {
+  document.getElementById('proc-label').textContent = 'Groq: answer generating...';
+  const {groq,model} = cfg();
+  try {
+    const r = await fetch('https://api.groq.com/openai/v1/chat/completions',{
+      method:'POST',
+      headers:{'Authorization':'Bearer '+groq,'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model, temperature:0.7, max_tokens:400,
+        messages:[{role:'system',content:SYS},{role:'user',content:q}]
+      })
+    });
+    if(!r.ok) throw new Error('Groq '+r.status);
+    const d = await r.json();
+    const ans = d?.choices?.[0]?.message?.content?.trim();
+    if(!ans) throw new Error('Empty response');
+    showAns(q, ans, 'Deepgram', 'Groq — '+model);
+  } catch(e) {
+    console.warn('[Groq failed]', e.message, '— trying Cerebras');
+    await doCerebras(q);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  CEREBRAS FALLBACK  (AI fallback 1)
+// ═══════════════════════════════════════════════════════════════
+async function doCerebras(q) {
+  document.getElementById('proc-label').textContent = 'Cerebras fallback...';
+  const {cb} = cfg();
+  if (!cb) { await doNvidia(q); return; }
+  try {
+    const r = await fetch('https://api.cerebras.ai/v1/chat/completions',{
+      method:'POST',
+      headers:{'Authorization':'Bearer '+cb,'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model:'qwen-3.8-27b', temperature:0.7, max_tokens:400,
+        messages:[{role:'system',content:SYS},{role:'user',content:q}]
+      })
+    });
+    if(!r.ok) throw new Error('Cerebras '+r.status);
+    const d = await r.json();
+    const ans = d?.choices?.[0]?.message?.content?.trim();
+    if(!ans) throw new Error('Empty');
+    showAns(q, ans, 'Deepgram', 'Cerebras qwen3.8');
+  } catch(e) {
+    console.warn('[Cerebras failed]', e.message, '— trying Nvidia');
+    await doNvidia(q);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  NVIDIA FALLBACK  (AI fallback 2)
+// ═══════════════════════════════════════════════════════════════
+async function doNvidia(q) {
+  document.getElementById('proc-label').textContent = 'Nvidia fallback...';
+  const nv = localStorage.getItem('nv') || '';
+  if (!nv) { showErr('All AI failed', 'Groq + Cerebras fail, Nvidia key nahi — Settings mein add karo'); return; }
+  try {
+    const r = await fetch('https://integrate.api.nvidia.com/v1/chat/completions',{
+      method:'POST',
+      headers:{'Authorization':'Bearer '+nv,'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model:'meta/llama-3.1-70b-instruct', temperature:0.7, max_tokens:400,
+        messages:[{role:'system',content:SYS},{role:'user',content:q}]
+      })
+    });
+    if(!r.ok) throw new Error('Nvidia '+r.status);
+    const d = await r.json();
+    const ans = d?.choices?.[0]?.message?.content?.trim();
+    if(!ans) throw new Error('Empty');
+    showAns(q, ans, 'Deepgram', 'Nvidia llama3.1-70b');
+  } catch(e) { showErr('AI error (Groq + Cerebras + Nvidia sab fail)', e.message); }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  DISPLAY
+// ═══════════════════════════════════════════════════════════════
+let autoRestartTimer = null;
+
+function showAns(q, ans, stt, ai) {
+  document.getElementById('q-text').textContent   = 'Q: '+q;
+  document.getElementById('tag-stt').textContent  = '🎙 '+stt;
+  document.getElementById('tag-ai').textContent   = '🧠 '+ai;
+  const html = ans
+    .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
+    .replace(/^(•|-)\s/gm,'<br>• ')
+    .replace(/\n{2,}/g,'<br><br>')
+    .replace(/\n/g,'<br>');
+  document.getElementById('ans-body').innerHTML = html;
+  document.getElementById('content').scrollTop = 0;
+  setS('ans');
+
+  // Auto-restart listening after 4 seconds (like PC bot auto mode)
+  if(autoRestartTimer) clearTimeout(autoRestartTimer);
+  autoRestartTimer = setTimeout(()=>{
+    autoRestartTimer = null;
+    if(CUR === 'ans') startListen();
+  }, 4000);
+}
+
+function showErr(title, detail) {
+  stopAll(); storyBuf='';
+  document.getElementById('err-title').textContent  = title;
+  document.getElementById('err-detail').textContent = detail||'';
+  setS('err');
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  MANUAL SEND
+// ═══════════════════════════════════════════════════════════════
+async function manualSend() {
+  const inp = document.getElementById('manual-inp');
+  const txt = inp.value.trim();
+  if(!txt) return;
+  inp.value='';
+  if(CUR==='listen'||CUR==='wait'){ stopAll(); storyBuf=''; }
+  setS('proc');
+  document.getElementById('proc-label').textContent='Groq: answer generating...';
+  await doGroq(txt);
+}
+document.getElementById('manual-inp').addEventListener('keydown',e=>{
+  if(e.key==='Enter') manualSend();
+});
+
+// ═══════════════════════════════════════════════════════════════
+//  PIN LOCK
+// ═══════════════════════════════════════════════════════════════
+let pinBuf = '';
+
+function pinPress(val) {
+  if (val === 'back') {
+    pinBuf = pinBuf.slice(0, -1);
+  } else if (val === 'ok') {
+    checkPin();
+    return;
+  } else if (pinBuf.length < 4) {
+    pinBuf += val;
+    if (pinBuf.length === 4) { updatePinDots(); checkPin(); return; }
+  }
+  updatePinDots();
+}
+
+function updatePinDots() {
+  for (let i = 0; i < 4; i++) {
+    document.getElementById('pd'+i).classList.toggle('filled', i < pinBuf.length);
+  }
+}
+
+function checkPin() {
+  updatePinDots();
+  const saved = localStorage.getItem('pin');
+  if (pinBuf === saved) {
+    document.getElementById('pin-err').textContent = '';
+    pinBuf = '';
+    updatePinDots();
+    const c = cfg();
+    if (c.dg && c.groq) showMain();
+    else showSetup();
+  } else {
+    document.getElementById('pin-err').textContent = 'Galat PIN — phir try karo';
+    pinBuf = '';
+    updatePinDots();
+    setTimeout(() => { document.getElementById('pin-err').textContent = ''; }, 1800);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  SERVICE WORKER
+// ═══════════════════════════════════════════════════════════════
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded',()=>{
+  const savedPin = localStorage.getItem('pin');
+  if (savedPin) {
+    document.getElementById('pin-screen').classList.add('active');
+  } else {
+    const c = cfg();
+    if (c.dg && c.groq) showMain();
+    else showSetup();
+  }
+});
+</script>
+</body>
+</html>
