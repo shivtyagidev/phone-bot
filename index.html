@@ -50,8 +50,6 @@ html{height:-webkit-fill-available}
 .listen-label{color:#3fb950;font-size:17px;font-weight:600}
 .vol-wrap{width:70%;height:5px;background:#21262d;border-radius:3px;overflow:hidden}
 .vol-bar{height:100%;background:#3fb950;border-radius:3px;width:0%;transition:width .08s}
-.vad-hint{font-size:12px;color:#484f58;text-align:center;padding:0 20px}
-
 /* ── STORY WAIT ── */
 #s-wait{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
 .wait-dot-row{display:flex;gap:8px}
@@ -99,7 +97,6 @@ html{height:-webkit-fill-available}
 #cap-box.cap-interim{color:#484f58}
 #cap-box.cap-final{color:#7d8590}
 #cap-box.cap-story{color:#e3b341}
-#cap-box.cap-user{color:#e6edf3}
 .stt-badge{font-size:10px;color:#3fb950;letter-spacing:.5px;font-weight:700;opacity:.6;white-space:nowrap;padding-top:3px}
 
 /* ── BOTTOM BAR ── */
@@ -366,8 +363,8 @@ function classifyIntent(text) {
     'hire','challenge','conflict','experience','background',
     // Hindi question words
     'kya','kaise','kyun','kyunki','batao','samjhao','bताओ','samjhaiye','dijiye',
-    'kaisa','kaisi','kahan','kahaan','kitna','kitne','konsa','kaunsa','iska','uska',
-    'difference','fark','matlab','karo','karna','likho','banao','dikhao']);
+    'kaisa','kaisi','kahan','kahaan','kitna','kitne','konsa','kaunsa',
+    'fark','matlab','karo','karna','likho','banao','dikhao']);
   if (!clean.includes('?') && setups.some(s => lower.startsWith(s)) &&
       !words.some(w => qTokens.has(w))) return 'STORY_WAIT';
 
@@ -447,6 +444,7 @@ function saveSettings() {
 }
 
 function goSetup() {
+  if (autoRestartTimer) { clearTimeout(autoRestartTimer); autoRestartTimer = null; }
   const c = cfg();
   document.getElementById('dg-key').value     = c.dg;
   document.getElementById('groq-key').value   = c.groq;
@@ -1008,6 +1006,7 @@ async function manualSend() {
   el.value=''; autoResizeCap();
   if(CUR==='listen'||CUR==='wait'||CUR==='proc'){ stopAll(); storyBuf=''; }
   if(autoRestartTimer){ clearTimeout(autoRestartTimer); autoRestartTimer=null; }
+  _lastSentText = txt; _lastSentTs = Date.now();
   await doAIStream(txt);
 }
 document.getElementById('cap-box').addEventListener('keydown', e => {
@@ -1062,12 +1061,7 @@ function checkPin() {
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(reg => {
     reg.update(); // har baar open pe latest SW check karo
-    reg.addEventListener('updatefound', () => {
-      const nw = reg.installing;
-      nw.addEventListener('statechange', () => {
-        if (nw.state === 'activated') window.location.reload();
-      });
-    });
+    // NOTE: no auto-reload on SW update — would kill mid-interview session
   }).catch(()=>{});
 }
 
