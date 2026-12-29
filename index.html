@@ -453,7 +453,7 @@ function setS(s) {
   if (s==='idle')   { btn.textContent='🎙 Start Listening'; btn.className='btn-main green'; }
   if (s==='listen') { btn.textContent='⏹ Stop';             btn.className='btn-main red'; }
   if (s==='wait')   { btn.textContent='⏹ Stop';             btn.className='btn-main red'; }
-  if (s==='proc')   { btn.textContent='⏳ Processing...';    btn.className='btn-main blue'; btn.disabled=true; }
+  if (s==='proc')   { btn.textContent='⏹ Cancel';           btn.className='btn-main red'; }
   if (s==='ans')    { btn.textContent='🎙 Next Question';    btn.className='btn-main green'; }
   if (s==='err')    { btn.textContent='🎙 Try Again';        btn.className='btn-main green'; }
 }
@@ -462,6 +462,7 @@ function handleMain() {
   if (autoRestartTimer) { clearTimeout(autoRestartTimer); autoRestartTimer=null; }
   if (CUR==='idle'||CUR==='ans'||CUR==='err') startListen();
   else if (CUR==='listen'||CUR==='wait') { storyBuf=''; stopAndSend(); }
+  else if (CUR==='proc') { stopAll(); storyBuf=''; startListen(); }
 }
 
 // ═══════════════════════════════════════════════════════════════
