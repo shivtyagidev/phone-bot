@@ -90,15 +90,18 @@ html{height:-webkit-fill-available}
 .pin-btn{background:#161b22;border:1px solid #30363d;border-radius:10px;color:#e6edf3;font-size:22px;font-weight:600;padding:16px;cursor:pointer;width:100%;text-align:center;transition:background .1s}
 .pin-btn:active{background:#21262d}
 
-/* ── LIVE CAPTION ── */
-.live-caption{font-size:14px;text-align:center;padding:0 20px;line-height:1.6;min-height:22px;max-height:66px;overflow:hidden;transition:color .2s;word-break:break-word}
-.cap-interim{color:#484f58}
-.cap-final{color:#7d8590}
-.cap-story{color:#e3b341;font-style:italic}
-.stt-badge{font-size:10px;color:#3fb950;letter-spacing:.5px;font-weight:700;opacity:.6}
+/* ── CAPTION BOX ── */
+.cap-box-wrap{display:flex;align-items:flex-start;gap:8px;padding:10px 14px 8px;border-bottom:1px solid #21262d;flex-shrink:0}
+#cap-box{flex:1;background:transparent;border:none;color:#e6edf3;font-size:15px;line-height:1.5;resize:none;overflow:hidden;outline:none;min-height:22px;max-height:120px;font-family:inherit;padding:0;transition:color .2s}
+#cap-box::placeholder{color:#30363d}
+#cap-box.cap-interim{color:#484f58}
+#cap-box.cap-final{color:#7d8590}
+#cap-box.cap-story{color:#e3b341}
+#cap-box.cap-user{color:#e6edf3}
+.stt-badge{font-size:10px;color:#3fb950;letter-spacing:.5px;font-weight:700;opacity:.6;white-space:nowrap;padding-top:3px}
 
 /* ── BOTTOM BAR ── */
-.bottombar{padding:10px 14px 16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));border-top:1px solid #21262d;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.bottombar{padding:10px 14px 16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));border-top:1px solid #21262d;flex-shrink:0}
 .btn-main{width:100%;padding:15px;border-radius:10px;border:none;font-size:16px;font-weight:600;cursor:pointer}
 .btn-main:active{opacity:.8}
 .btn-main:disabled{opacity:.4;cursor:not-allowed}
@@ -106,11 +109,6 @@ html{height:-webkit-fill-available}
 .red{background:#da3633;color:#fff}
 .blue{background:#1f6feb;color:#fff}
 .yellow{background:#9e6a03;color:#fff}
-.manual-row{display:flex;gap:8px}
-.manual-inp{flex:1;background:#161b22;border:1px solid #30363d;border-radius:8px;color:#e6edf3;font-size:14px;padding:10px 12px;outline:none}
-.manual-inp:focus{border-color:#58a6ff}
-.manual-inp::placeholder{color:#484f58}
-.btn-send{background:#1f6feb;color:#fff;border:none;border-radius:8px;padding:10px 16px;font-size:15px;font-weight:600;cursor:pointer}
 </style>
 </head>
 <body>
@@ -188,6 +186,12 @@ html{height:-webkit-fill-available}
     <button class="btn-gear" onclick="goSetup()">⚙</button>
   </div>
 
+  <!-- expanding caption + input box -->
+  <div class="cap-box-wrap">
+    <textarea id="cap-box" rows="1" placeholder="Bolo ya type karo..." spellcheck="false"></textarea>
+    <span id="stt-badge" class="stt-badge">● Ready</span>
+  </div>
+
   <div class="content" id="content">
 
     <div id="s-idle">
@@ -202,8 +206,6 @@ html{height:-webkit-fill-available}
       </div>
       <div class="listen-label">Listening...</div>
       <div class="vol-wrap"><div class="vol-bar" id="vol-bar"></div></div>
-      <div id="live-caption" class="live-caption cap-interim"></div>
-      <div id="stt-badge" class="stt-badge">● Ready</div>
     </div>
 
     <div id="s-wait" style="display:none">
@@ -211,7 +213,6 @@ html{height:-webkit-fill-available}
         <div class="wait-dot"></div><div class="wait-dot"></div><div class="wait-dot"></div>
       </div>
       <div class="wait-label">Aur suno...</div>
-      <div class="wait-partial" id="wait-partial"></div>
     </div>
 
     <div id="s-proc" style="display:none">
@@ -237,10 +238,6 @@ html{height:-webkit-fill-available}
 
   <div class="bottombar">
     <button class="btn-main green" id="btn-main" onclick="handleMain()">🎙 Start Listening</button>
-    <div class="manual-row">
-      <input class="manual-inp" id="manual-inp" type="text" placeholder="Ya question type karo...">
-      <button class="btn-send" onclick="manualSend()">↑</button>
-    </div>
   </div>
 </div>
 
@@ -704,12 +701,20 @@ function onFinalTranscript(transcript) {
   doAIStream(fullQ); // streaming response (PC bot style)
 }
 
-// Caption helper
+// Caption helper — fills expanding textarea
 function setCaption(text, type) {
-  const el = document.getElementById('live-caption');
+  const el = document.getElementById('cap-box');
   if (!el) return;
-  el.textContent = text;
-  el.className = 'live-caption cap-' + (type==='story' ? 'story' : type==='final' ? 'final' : 'interim');
+  el.value = text;
+  el.className = 'cap-' + (type==='story' ? 'story' : type==='final' ? 'final' : 'interim');
+  autoResizeCap();
+}
+
+function autoResizeCap() {
+  const el = document.getElementById('cap-box');
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -805,6 +810,10 @@ function _renderPartial(text, provider) {
 let autoRestartTimer = null;
 
 function showAns(q, ans, stt, ai) {
+  // clear caption box — answer screen pe clean slate
+  const cb = document.getElementById('cap-box');
+  if(cb){ cb.value=''; cb.className='cap-interim'; autoResizeCap(); }
+
   document.getElementById('q-text').textContent   = 'Q: '+q;
   document.getElementById('tag-stt').textContent  = '🎙 '+stt;
   document.getElementById('tag-ai').textContent   = '🧠 '+ai;
@@ -817,7 +826,6 @@ function showAns(q, ans, stt, ai) {
   document.getElementById('content').scrollTop = 0;
   setS('ans');
 
-  // Auto-restart listening after 4 seconds (like PC bot auto mode)
   if(autoRestartTimer) clearTimeout(autoRestartTimer);
   autoRestartTimer = setTimeout(()=>{
     autoRestartTimer = null;
@@ -833,19 +841,19 @@ function showErr(title, detail) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  MANUAL SEND
+//  MANUAL SEND (from textarea)
 // ═══════════════════════════════════════════════════════════════
 async function manualSend() {
-  const inp = document.getElementById('manual-inp');
-  const txt = inp.value.trim();
+  const el = document.getElementById('cap-box');
+  const txt = el.value.trim();
   if(!txt) return;
-  inp.value='';
+  el.value=''; autoResizeCap();
   if(CUR==='listen'||CUR==='wait'){ stopAll(); storyBuf=''; }
   if(autoRestartTimer){ clearTimeout(autoRestartTimer); autoRestartTimer=null; }
   await doAIStream(txt);
 }
-document.getElementById('manual-inp').addEventListener('keydown',e=>{
-  if(e.key==='Enter') manualSend();
+document.getElementById('cap-box').addEventListener('keydown', e => {
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); manualSend(); }
 });
 
 // ═══════════════════════════════════════════════════════════════
