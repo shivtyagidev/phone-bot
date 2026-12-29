@@ -335,36 +335,49 @@ function classifyIntent(text) {
   // L1: Short filler
   if (words.length <= 2) return 'CHITCHAT';
 
-  // L2: Mic/screen housekeeping
+  // L2: Mic/screen housekeeping (English + Hindi)
   const housekeeping = ['can you hear me','am i audible','are you there',
     'can you see my screen','is my screen visible','you are on mute',
     'you\'re on mute','let me share','hold on','give me a second',
     'okay','ok','got it','makes sense','interesting','great','alright',
-    'sure','right','uh huh','hmm','yeah','yep','good','perfect','cool','noted','sounds good'];
+    'sure','right','uh huh','hmm','yeah','yep','good','perfect','cool','noted','sounds good',
+    'haan','han','theek hai','theek h','accha','achha','samajh gaya','samjh gya',
+    'bilkul','sahi hai','sahi h','ok hai','thik hai','hmm haan'];
   if (words.length <= 5 && housekeeping.some(p => lower.includes(p))) return 'CHITCHAT';
 
-  // L3: Trailing connectors → STORY_WAIT (incomplete sentence)
+  // L3: Trailing connectors → STORY_WAIT
   const connectors = new Set(['and','or','but','when','if','because','so','in','with',
     'for','to','then','like','that','which','where','while','of','at','by','as','about',
     'into','through','during','uh','um','erm','whether','unless','although','though',
-    'since','the','a','an','you','your','who','how']);
+    'since','the','a','an','you','your','who','how',
+    // Hindi trailing connectors
+    'aur','ya','lekin','toh','mein','pe','se','ko','ka','ki','ke','jo','jab','agar',
+    'matlab','jaise','phir','woh','yeh','iska','uska']);
   if (!clean.includes('?') && connectors.has(words[words.length-1])) return 'STORY_WAIT';
   if (clean.endsWith('...') || clean.endsWith(',')) return 'STORY_WAIT';
 
   // L4: Scenario openers without question → STORY_WAIT
   const setups = ['suppose ','imagine ','assume ','consider ','let\'s say ','lets say ',
-    'in our system ','in our project ','we have a ','we have an ','there is a ','say we '];
+    'in our system ','in our project ','we have a ','we have an ','there is a ','say we ',
+    'maan lo ','socho ','ek system ','hamare system ','humara project '];
   const qTokens = new Set(['what','whats','how','why','explain','describe','difference',
     'compare','implement','write','design','debug','optimize','fix','handle','solve',
     'tell','walk','architect','scale','salary','ctc','compensation','strength','weakness',
-    'hire','challenge','conflict','experience','background']);
+    'hire','challenge','conflict','experience','background',
+    // Hindi question words
+    'kya','kaise','kyun','kyunki','batao','samjhao','bताओ','samjhaiye','dijiye',
+    'kaisa','kaisi','kahan','kahaan','kitna','kitne','konsa','kaunsa','iska','uska',
+    'difference','fark','matlab','karo','karna','likho','banao','dikhao']);
   if (!clean.includes('?') && setups.some(s => lower.startsWith(s)) &&
       !words.some(w => qTokens.has(w))) return 'STORY_WAIT';
 
-  // L5: Clear question fast-pass
+  // L5: Clear question fast-pass (English + Hindi starters)
   const qStarters = ['what ','what\'s ','how ','why ','when ','which ','where ',
     'explain ','tell me ','walk me through ','describe ','difference between ',
-    'compare ','implement ','write a ','write an ','design a ','design an '];
+    'compare ','implement ','write a ','write an ','design a ','design an ',
+    // Hindi starters
+    'kya ','kaise ','kyun ','batao ','samjhao ','bताओ ','explain karo ',
+    'difference kya ','fark kya ','kaisa ','kitna ','konsa ','kaunsa '];
   if (clean.includes('?') && words.length >= 3 && words.some(w => qTokens.has(w)))
     return 'QUESTION_COMPLETE';
   if (words.length >= 4 && qStarters.some(s => lower.startsWith(s)))
@@ -373,7 +386,7 @@ function classifyIntent(text) {
   // L6: Offline fallback
   if (clean.includes('?') || words.some(w => qTokens.has(w))) return 'QUESTION_COMPLETE';
   if (setups.some(s => lower.startsWith(s))) return 'STORY_WAIT';
-  if (words.length >= 8) return 'QUESTION_COMPLETE'; // long sentence = likely question
+  if (words.length >= 8) return 'QUESTION_COMPLETE';
   return 'CHITCHAT';
 }
 
@@ -557,7 +570,7 @@ function tryWsCaptions() {
     const { dg } = cfg();
     const ws = new WebSocket(
       'wss://api.deepgram.com/v1/listen?' +
-      'model=nova-3&language=en-IN&smart_format=true&filler_words=false&' +
+      'model=nova-3&language=multi&smart_format=true&filler_words=false&' +
       'interim_results=true&endpointing=600&utterance_end_ms=1200&' +
       'keyterm=React&keyterm=Redux&keyterm=Node.js&keyterm=Express&keyterm=MongoDB' +
       '&keyterm=MySQL&keyterm=Redis&keyterm=Docker&keyterm=TypeScript&keyterm=JavaScript' +
@@ -665,7 +678,7 @@ async function doSTTrest(blob) {
   const tid  = setTimeout(() => ctrl.abort(), 5000);
   try {
     const r = await fetch(
-      'https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true&language=en-IN',
+      'https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true&language=multi',
       { signal:ctrl.signal, method:'POST', headers:{'Authorization':'Token '+cfg().dg,'Content-Type':'audio/webm'}, body:blob }
     );
     clearTimeout(tid);
@@ -693,7 +706,6 @@ async function doSTTgroq(blob) {
     const form = new FormData();
     form.append('file', new File([blob], 'audio.webm', { type:'audio/webm' }));
     form.append('model', 'whisper-large-v3-turbo');
-    form.append('language', 'en');
     const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions',
       { signal:ctrl.signal, method:'POST', headers:{'Authorization':'Bearer '+groq}, body:form });
     clearTimeout(tid);
