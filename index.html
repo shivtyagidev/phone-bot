@@ -185,7 +185,7 @@ html{height:-webkit-fill-available}
   </div>
   <div class="inp-grp">
     <label>ANALYSIS ENGINE</label>
-    <input type="text" id="groq-model" placeholder="qwen/qwen3.8-27b">
+    <input type="text" id="groq-model" placeholder="llama-3.3-70b-versatile">
   </div>
   <div class="inp-grp">
     <label>ACCESS PIN <span style="color:#3fb950;font-size:10px">🔒 Recommended</span></label>
@@ -415,7 +415,7 @@ function cfg() {
     dg:       localStorage.getItem('dg')       || '',
     groq:     localStorage.getItem('groq')     || '',
     cb:       localStorage.getItem('cb')       || '',
-    model:    localStorage.getItem('model')    || 'qwen/qwen3.8-27b',
+    model:    localStorage.getItem('model')    || 'llama-3.3-70b-versatile',
     gm:       localStorage.getItem('gm')       || '',
     cf_id:    localStorage.getItem('cf_id')    || '',
     cf_token: localStorage.getItem('cf_token') || '',
@@ -427,7 +427,7 @@ function saveSettings() {
   const groq  = document.getElementById('groq-key').value.trim();
   const cb    = document.getElementById('cb-key').value.trim();
   const nv    = document.getElementById('nv-key').value.trim();
-  const model = document.getElementById('groq-model').value.trim() || 'qwen/qwen3.8-27b';
+  const model = document.getElementById('groq-model').value.trim() || 'llama-3.3-70b-versatile';
   const pin   = document.getElementById('pin-set').value.trim();
   if (!dg || !groq) { alert('Deepgram aur Groq key zaroori hain'); return; }
   localStorage.setItem('dg', dg);
@@ -844,8 +844,8 @@ async function doAIStream(q) {
   const nv = localStorage.getItem('nv') || '';
 
   const providers = [];
-  if (cb)   providers.push({ name:'Cerebras', url:'https://api.cerebras.ai/v1/chat/completions',                            key:cb,   models:['qwen-3.8-27b','llama-3.3-70b'],              timeout:3000 });
-  if (groq) providers.push({ name:'Groq',     url:'https://api.groq.com/openai/v1/chat/completions',                        key:groq, models:[model,'llama-3.3-70b-versatile'],              timeout:5000 });
+  if (cb)   providers.push({ name:'Cerebras', url:'https://api.cerebras.ai/v1/chat/completions',                            key:cb,   models:['llama-3.3-70b','qwen-3-32b'],                timeout:3000 });
+  if (groq) providers.push({ name:'Groq',     url:'https://api.groq.com/openai/v1/chat/completions',                        key:groq, models:['llama-3.3-70b-versatile',model],              timeout:5000 });
   if (gm)   providers.push({ name:'Gemini',   url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',key:gm,   models:['gemini-2.0-flash-lite','gemini-2.5-flash'],  timeout:5000 });
   if (nv)   providers.push({ name:'Nvidia',   url:'https://integrate.api.nvidia.com/v1/chat/completions',                   key:nv,   models:['meta/llama-3.1-70b-instruct'],               timeout:6000 });
 
