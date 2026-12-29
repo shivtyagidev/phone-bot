@@ -1,4 +1,4 @@
-const CACHE = 'copilot-v1';
+const CACHE = 'copilot-v3';
 const FILES = ['/index.html', '/manifest.json', '/sw.js'];
 
 self.addEventListener('install', e => {
@@ -16,13 +16,22 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
-  // API calls ko cache mat karo — sirf app files
+  // API calls — always network, never cache
   if (e.request.url.includes('api.deepgram.com') ||
-      e.request.url.includes('api.groq.com')) {
+      e.request.url.includes('api.groq.com') ||
+      e.request.url.includes('api.cerebras.ai') ||
+      e.request.url.includes('integrate.api.nvidia.com')) {
     e.respondWith(fetch(e.request));
     return;
   }
+  // App files — network first, cache fallback (always gets latest on refresh)
   e.respondWith(
-    caches.match(e.request).then(r => r || fetch(e.request))
+    fetch(e.request)
+      .then(res => {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put(e.request, copy));
+        return res;
+      })
+      .catch(() => caches.match(e.request))
   );
 });
