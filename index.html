@@ -332,7 +332,7 @@ function classifyIntent(text) {
     'for','to','then','like','that','which','where','while','of','at','by','as','about',
     'into','through','during','uh','um','erm','whether','unless','although','though',
     'since','the','a','an','you','your','who','how']);
-  if (!'?'.includes(clean) && connectors.has(words[words.length-1])) return 'STORY_WAIT';
+  if (!clean.includes('?') && connectors.has(words[words.length-1])) return 'STORY_WAIT';
   if (clean.endsWith('...') || clean.endsWith(',')) return 'STORY_WAIT';
 
   // L4: Scenario openers without question → STORY_WAIT
@@ -464,57 +464,87 @@ function handleMain() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  DEEPGRAM WEBSOCKET STREAMING (live captions + auto mode)
+//  MIC + ENERGY VAD (reliable trigger) + WS CAPTIONS (bonus)
 // ═══════════════════════════════════════════════════════════════
-let dgWs       = null;   // Deepgram WebSocket
-let wsStream   = null;   // MediaStream (mic)
-let wsRecorder = null;   // MediaRecorder → sends chunks to WS
-let wsActx     = null;   // AudioContext for volume bar
-let wsAnalyser = null;   // Analyser for volume bar
-let wsRaf      = null;   // requestAnimationFrame ID
-let storyBuf   = '';     // STORY_WAIT accumulation
-let storyFlushT= null;   // 3s auto-flush timer
+let recorder = null, chunks = [], stream = null;
+let actx = null, analyser = null, raf = null, silT = null, spoke = false;
+let dgWs = null;           // WS for captions only (bonus)
+let storyBuf    = '';
+let storyFlushT = null;
+const THRESH = 0.013, SIL_MS = 1500;
 
 async function startListen() {
-  stopAll(); // clean previous state
+  stopAll();
   try {
-    wsStream = await navigator.mediaDevices.getUserMedia({ audio:true, video:false });
+    stream   = await navigator.mediaDevices.getUserMedia({ audio:true, video:false });
+    actx     = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = actx.createAnalyser();
+    analyser.fftSize = 512;
+    actx.createMediaStreamSource(stream).connect(analyser);
 
-    // Volume bar (visual only)
-    wsActx    = new (window.AudioContext || window.webkitAudioContext)();
-    const src = wsActx.createMediaStreamSource(wsStream);
-    wsAnalyser= wsActx.createAnalyser();
-    wsAnalyser.fftSize = 512;
-    src.connect(wsAnalyser);
-    runVolBar();
+    chunks = []; spoke = false;
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = e => { if(e.data.size>0) chunks.push(e.data); };
+    recorder.start(100);
 
     setCaption('', 'interim');
     setS('listen');
+    runVAD();
 
-    // ── Deepgram WebSocket ──────────────────────────────────────
+    // WS captions: optional bonus — if fails, app still works perfectly
+    tryWsCaptions();
+  } catch(e) { showErr('Mic access nahi mila', e.message); }
+}
+
+// Energy VAD — 1.5s silence = auto send (100% reliable)
+function runVAD() {
+  const arr = new Uint8Array(analyser.fftSize);
+  function tick() {
+    analyser.getByteTimeDomainData(arr);
+    let s = 0;
+    for (let i=0; i<arr.length; i++) { const v=(arr[i]-128)/128; s+=v*v; }
+    const rms = Math.sqrt(s/arr.length);
+    document.getElementById('vol-bar').style.width = Math.min(100, rms*600)+'%';
+    if (rms > THRESH) {
+      spoke = true;
+      if (silT) { clearTimeout(silT); silT=null; }
+    } else if (spoke && !silT) {
+      silT = setTimeout(() => { silT=null; if(CUR==='listen'||CUR==='wait') stopAndSend(); }, SIL_MS);
+    }
+    if (CUR==='listen'||CUR==='wait') raf = requestAnimationFrame(tick);
+  }
+  raf = requestAnimationFrame(tick);
+}
+
+// WS: live captions + speech_final primary trigger (PC bot style)
+function tryWsCaptions() {
+  try {
     const { dg } = cfg();
-    const url = 'wss://api.deepgram.com/v1/listen?' +
-      'model=nova-3&smart_format=true&language=en-IN&' +
-      'interim_results=true&endpointing=800&utterance_end_ms=1500';
-
-    dgWs = new WebSocket(url, ['token', dg]);
-
-    dgWs.onopen = () => {
-      document.getElementById('stt-badge').textContent = '● DEEPGRAM LIVE';
-      wsRecorder = new MediaRecorder(wsStream);
-      wsRecorder.ondataavailable = e => {
-        if (e.data.size > 0 && dgWs && dgWs.readyState === WebSocket.OPEN)
-          dgWs.send(e.data);
+    const ws = new WebSocket(
+      'wss://api.deepgram.com/v1/listen?' +
+      'model=nova-3&language=en-IN&smart_format=true&' +
+      'interim_results=true&endpointing=600&utterance_end_ms=1200',
+      ['token', dg]
+    );
+    ws.onopen = () => {
+      document.getElementById('stt-badge').textContent = '⚡ DEEPGRAM LIVE';
+      dgWs = ws;
+      const capRec = new MediaRecorder(stream);
+      capRec.ondataavailable = e => {
+        if (e.data.size>0 && ws.readyState===WebSocket.OPEN) ws.send(e.data);
       };
-      wsRecorder.start(250);
+      capRec.start(200);
+      // KeepAlive every 8s (like PC bot)
+      const ka = setInterval(() => {
+        if (ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify({type:'KeepAlive'}));
+        else clearInterval(ka);
+      }, 8000);
     };
-
-    dgWs.onmessage = e => {
+    ws.onmessage = e => {
       try {
         const d = JSON.parse(e.data);
-        // UtteranceEnd event → auto-flush STORY_WAIT buffer
-        if (d.type === 'UtteranceEnd') {
-          if (CUR === 'wait' && storyBuf) triggerStoryFlush();
+        if (d.type==='UtteranceEnd') {
+          if (CUR==='wait' && storyBuf) triggerStoryFlush();
           return;
         }
         const tx = d?.channel?.alternatives?.[0]?.transcript?.trim();
@@ -523,83 +553,45 @@ async function startListen() {
           setCaption(tx, 'interim');
         } else {
           setCaption(tx, 'final');
-          onFinalTranscript(tx);
+          // speech_final = Deepgram itself detected end → 0ms latency, no 1.5s wait
+          if (d.speech_final && (CUR==='listen'||CUR==='wait')) {
+            if (silT) { clearTimeout(silT); silT=null; }
+            onFinalTranscript(tx);
+          }
         }
       } catch(_) {}
     };
-
-    dgWs.onerror = () => {
-      console.warn('[DG-WS] error — switching to REST fallback');
-      document.getElementById('stt-badge').textContent = '● DEEPGRAM REST';
-      dgWs = null;
-      // REST fallback: on stopAll() we'll batch-send chunks
-    };
-
-    dgWs.onclose = () => {
-      if (CUR === 'listen' || CUR === 'wait') {
-        // Connection dropped — try REST with buffered audio
-        if (wsRecorder && wsRecorder.state !== 'inactive') {
-          wsRecorder.onstop = async () => {
-            const chunks = wsRecorder._chunks || [];
-            if (chunks.length) {
-              const blob = new Blob(chunks, { type:'audio/webm' });
-              setS('proc');
-              await doSTTrest(blob);
-            } else { stopAll(); setS('idle'); }
-          };
-          wsRecorder.stop();
-        }
-      }
-    };
-
-    // Buffer chunks for REST fallback
-    wsRecorder = new MediaRecorder(wsStream);
-    wsRecorder._chunks = [];
-    wsRecorder.ondataavailable = e => {
-      if (e.data.size > 0) {
-        wsRecorder._chunks.push(e.data);
-        if (dgWs && dgWs.readyState === WebSocket.OPEN) dgWs.send(e.data);
-      }
-    };
-
-  } catch(e) { showErr('Mic access nahi mila', e.message); }
-}
-
-// Volume bar animation (visual only — no trigger logic)
-function runVolBar() {
-  const arr = new Uint8Array(wsAnalyser.fftSize);
-  function tick() {
-    wsAnalyser.getByteTimeDomainData(arr);
-    let s = 0;
-    for (let i = 0; i < arr.length; i++) { const v=(arr[i]-128)/128; s+=v*v; }
-    document.getElementById('vol-bar').style.width = Math.min(100, Math.sqrt(s/arr.length)*600)+'%';
-    if (CUR==='listen' || CUR==='wait') wsRaf = requestAnimationFrame(tick);
-  }
-  wsRaf = requestAnimationFrame(tick);
+    ws.onerror = () => { document.getElementById('stt-badge').textContent = '● REST'; dgWs=null; };
+    ws.onclose = () => { dgWs=null; };
+  } catch(_) { document.getElementById('stt-badge').textContent = '● REST'; }
 }
 
 function stopAll() {
-  if (wsRaf) { cancelAnimationFrame(wsRaf); wsRaf = null; }
-  if (storyFlushT) { clearTimeout(storyFlushT); storyFlushT = null; }
-  if (wsRecorder && wsRecorder.state !== 'inactive') wsRecorder.stop();
-  if (wsStream) { wsStream.getTracks().forEach(t => t.stop()); wsStream = null; }
-  if (wsActx) { wsActx.close(); wsActx = null; }
-  if (dgWs && dgWs.readyState <= WebSocket.OPEN) {
-    dgWs.onclose = null; // prevent double-fire
-    dgWs.close();
-  }
-  dgWs = null; wsRecorder = null;
+  if (raf)  { cancelAnimationFrame(raf); raf=null; }
+  if (silT) { clearTimeout(silT); silT=null; }
+  if (storyFlushT) { clearTimeout(storyFlushT); storyFlushT=null; }
+  if (recorder && recorder.state!=='inactive') recorder.stop();
+  if (stream)  { stream.getTracks().forEach(t=>t.stop()); stream=null; }
+  if (actx)    { actx.close(); actx=null; }
+  if (dgWs && dgWs.readyState<=WebSocket.OPEN) { dgWs.onclose=null; dgWs.close(); dgWs=null; }
+  spoke=false;
 }
 
-// Manual stop (button) → close WS gracefully, trigger REST on buffered audio
 function stopAndSend() {
-  if (CUR !== 'listen' && CUR !== 'wait') return;
+  if (CUR!=='listen' && CUR!=='wait') return;
+  if (raf)  { cancelAnimationFrame(raf); raf=null; }
+  if (silT) { clearTimeout(silT); silT=null; }
+  if (dgWs) { dgWs.onclose=null; dgWs.close(); dgWs=null; }
   setS('proc');
-  const chunks = wsRecorder?._chunks || [];
-  stopAll();
-  if (chunks.length) {
-    doSTTrest(new Blob(chunks, { type:'audio/webm' }));
-  } else { setS('idle'); }
+  if (recorder && recorder.state!=='inactive') {
+    recorder.onstop = async () => {
+      const blob = new Blob(chunks, { type:'audio/webm' });
+      if (stream) { stream.getTracks().forEach(t=>t.stop()); stream=null; }
+      if (actx)   { actx.close(); actx=null; }
+      await doSTTrest(blob);
+    };
+    recorder.stop();
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -616,11 +608,10 @@ function scheduleStoryFlush() {
 function triggerStoryFlush() {
   if (!storyBuf) return;
   const q = storyBuf; storyBuf = '';
-  if (isDuplicate(q)) { setS('listen'); return; }
+  if (isDuplicate(q)) { setS('idle'); return; }
   _lastSentText = q; _lastSentTs = Date.now();
   stopAll();
-  setS('proc');
-  doGroq(q);
+  doAIStream(q);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -667,22 +658,21 @@ async function doSTTgroq(blob) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  INTENT GATE HANDLER (called on every final transcript)
+//  INTENT GATE HANDLER
 // ═══════════════════════════════════════════════════════════════
 function onFinalTranscript(transcript) {
-  if (isDuplicate(transcript)) {
-    setCaption('', 'interim');
-    return; // silent skip
-  }
+  // Reset VAD so energy VAD doesn't double-fire for same utterance
+  spoke = false;
+  if (silT) { clearTimeout(silT); silT = null; }
+
+  if (isDuplicate(transcript)) { setCaption('', 'interim'); return; }
 
   const intent = classifyIntent(transcript);
 
   if (intent === 'CHITCHAT') {
     setCaption('', 'interim');
     storyBuf = '';
-    // Keep listening — WS is still open in auto mode
-    if (CUR === 'proc') setS('listen');
-    return;
+    return; // keep listening (WS + VAD still running)
   }
 
   if (intent === 'STORY_WAIT') {
@@ -690,17 +680,17 @@ function onFinalTranscript(transcript) {
     document.getElementById('wait-partial').textContent = '"' + storyBuf + '"';
     setCaption(storyBuf, 'story');
     setS('wait');
-    scheduleStoryFlush(); // 3s auto-flush
+    scheduleStoryFlush();
     return;
   }
 
-  // QUESTION_COMPLETE
+  // QUESTION_COMPLETE — fire immediately
   const fullQ = storyBuf ? storyBuf + ' ' + transcript : transcript;
-  storyBuf = ''; storyFlushT && clearTimeout(storyFlushT);
+  storyBuf = '';
+  if (storyFlushT) { clearTimeout(storyFlushT); storyFlushT = null; }
   _lastSentText = fullQ; _lastSentTs = Date.now();
   stopAll();
-  setS('proc');
-  doGroq(fullQ);
+  doAIStream(fullQ); // streaming response (PC bot style)
 }
 
 // Caption helper
@@ -712,80 +702,90 @@ function setCaption(text, type) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  GROQ AI
+//  AI STREAMING WATERFALL — Cerebras → Groq → Nvidia (PC bot style)
 // ═══════════════════════════════════════════════════════════════
-async function doGroq(q) {
-  document.getElementById('proc-label').textContent = 'Groq: answer generating...';
-  const {groq,model} = cfg();
-  try {
-    const r = await fetch('https://api.groq.com/openai/v1/chat/completions',{
-      method:'POST',
-      headers:{'Authorization':'Bearer '+groq,'Content-Type':'application/json'},
-      body: JSON.stringify({
-        model, temperature:0.7, max_tokens:400,
-        messages:[{role:'system',content:SYS},{role:'user',content:q}]
-      })
-    });
-    if(!r.ok) throw new Error('Groq '+r.status);
-    const d = await r.json();
-    const ans = d?.choices?.[0]?.message?.content?.trim();
-    if(!ans) throw new Error('Empty response');
-    showAns(q, ans, 'Deepgram', 'Groq — '+model);
-  } catch(e) {
-    console.warn('[Groq failed]', e.message, '— trying Cerebras');
-    await doCerebras(q);
-  }
-}
+async function doAIStream(q) {
+  // Show answer card IMMEDIATELY (PC bot: "Generating live response...")
+  document.getElementById('q-text').textContent = 'Q: ' + q;
+  document.getElementById('tag-stt').textContent = '🎙 Deepgram';
+  document.getElementById('tag-ai').textContent = '⚡ Streaming...';
+  document.getElementById('ans-body').innerHTML =
+    '<span style="color:#484f58;font-size:13px">● Generating...</span>';
+  document.getElementById('content').scrollTop = 0;
+  setS('ans'); // screen turant dikho — no blank wait
 
-// ═══════════════════════════════════════════════════════════════
-//  CEREBRAS FALLBACK  (AI fallback 1)
-// ═══════════════════════════════════════════════════════════════
-async function doCerebras(q) {
-  document.getElementById('proc-label').textContent = 'Cerebras fallback...';
-  const {cb} = cfg();
-  if (!cb) { await doNvidia(q); return; }
-  try {
-    const r = await fetch('https://api.cerebras.ai/v1/chat/completions',{
-      method:'POST',
-      headers:{'Authorization':'Bearer '+cb,'Content-Type':'application/json'},
-      body: JSON.stringify({
-        model:'qwen-3.8-27b', temperature:0.7, max_tokens:400,
-        messages:[{role:'system',content:SYS},{role:'user',content:q}]
-      })
-    });
-    if(!r.ok) throw new Error('Cerebras '+r.status);
-    const d = await r.json();
-    const ans = d?.choices?.[0]?.message?.content?.trim();
-    if(!ans) throw new Error('Empty');
-    showAns(q, ans, 'Deepgram', 'Cerebras qwen3.8');
-  } catch(e) {
-    console.warn('[Cerebras failed]', e.message, '— trying Nvidia');
-    await doNvidia(q);
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════
-//  NVIDIA FALLBACK  (AI fallback 2)
-// ═══════════════════════════════════════════════════════════════
-async function doNvidia(q) {
-  document.getElementById('proc-label').textContent = 'Nvidia fallback...';
+  const { groq, cb, model } = cfg();
   const nv = localStorage.getItem('nv') || '';
-  if (!nv) { showErr('All AI failed', 'Groq + Cerebras fail, Nvidia key nahi — Settings mein add karo'); return; }
+
+  // Waterfall — same order as PC bot
+  const providers = [];
+  if (cb)   providers.push({ name:'Cerebras', url:'https://api.cerebras.ai/v1/chat/completions',           key:cb,   model:'qwen-3.8-27b' });
+  if (groq) providers.push({ name:'Groq',     url:'https://api.groq.com/openai/v1/chat/completions',       key:groq, model });
+  if (nv)   providers.push({ name:'Nvidia',   url:'https://integrate.api.nvidia.com/v1/chat/completions',  key:nv,   model:'meta/llama-3.1-70b-instruct' });
+
+  for (const p of providers) {
+    const ok = await _streamProvider(q, p);
+    if (ok) return;
+  }
+  showErr('AI Error', 'Cerebras + Groq + Nvidia sab fail');
+}
+
+async function _streamProvider(q, p) {
   try {
-    const r = await fetch('https://integrate.api.nvidia.com/v1/chat/completions',{
-      method:'POST',
-      headers:{'Authorization':'Bearer '+nv,'Content-Type':'application/json'},
+    const r = await fetch(p.url, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + p.key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model:'meta/llama-3.1-70b-instruct', temperature:0.7, max_tokens:400,
-        messages:[{role:'system',content:SYS},{role:'user',content:q}]
+        model: p.model, temperature: 0.35, max_tokens: 400, stream: true,
+        messages: [{ role:'system', content:SYS }, { role:'user', content:q }]
       })
     });
-    if(!r.ok) throw new Error('Nvidia '+r.status);
-    const d = await r.json();
-    const ans = d?.choices?.[0]?.message?.content?.trim();
-    if(!ans) throw new Error('Empty');
-    showAns(q, ans, 'Deepgram', 'Nvidia llama3.1-70b');
-  } catch(e) { showErr('AI error (Groq + Cerebras + Nvidia sab fail)', e.message); }
+    if (!r.ok) return false;
+
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let full = '', buf = '', lastRender = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const raw = line.slice(5).trim();
+        if (raw === '[DONE]') break;
+        try {
+          const piece = JSON.parse(raw)?.choices?.[0]?.delta?.content;
+          if (piece) {
+            full += piece;
+            const now = Date.now();
+            if (now - lastRender > 50) { // 50ms throttle (like PC bot's 65ms)
+              _renderPartial(full, p.name);
+              lastRender = now;
+            }
+          }
+        } catch(_) {}
+      }
+    }
+
+    if (!full) return false;
+    showAns(q, full, 'Deepgram', p.name + ' — ' + p.model.split('/').pop());
+    return true;
+  } catch(e) {
+    console.warn('[' + p.name + '] stream fail:', e.message);
+    return false;
+  }
+}
+
+function _renderPartial(text, provider) {
+  const html = text
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n{2,}/g, '<br><br>')
+    .replace(/\n/g, '<br>');
+  document.getElementById('ans-body').innerHTML = html;
+  document.getElementById('tag-ai').textContent = '⚡ ' + provider;
 }
 
 // ═══════════════════════════════════════════════════════════════
