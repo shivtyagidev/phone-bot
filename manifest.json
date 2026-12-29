@@ -1,7 +1,7 @@
 {
-  "name": "Interview Copilot",
-  "short_name": "Copilot",
-  "description": "Interview Answer Assistant",
+  "name": "Network Analyzer",
+  "short_name": "NetAnalyzer",
+  "description": "Network diagnostics and monitoring tool",
   "start_url": "/index.html",
   "display": "standalone",
   "background_color": "#0d1117",
