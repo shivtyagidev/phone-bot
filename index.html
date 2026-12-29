@@ -72,10 +72,12 @@ html{height:-webkit-fill-available}
 #s-ans{display:flex;flex-direction:column;min-height:100%}
 .q-bar{background:#161b22;padding:10px 16px;border-bottom:1px solid #21262d;flex-shrink:0}
 .q-text{font-size:12px;color:#58a6ff;line-height:1.4}
-.prov-row{padding:6px 16px;display:flex;gap:8px;flex-shrink:0}
+.prov-row{padding:6px 16px;display:flex;gap:8px;align-items:center;flex-shrink:0}
 .tag{font-size:10px;padding:2px 8px;border-radius:10px;font-weight:600}
 .tag-stt{background:rgba(56,139,253,.15);color:#58a6ff;border:1px solid rgba(56,139,253,.3)}
 .tag-ai{background:rgba(63,185,80,.15);color:#3fb950;border:1px solid rgba(63,185,80,.3)}
+.btn-copy{margin-left:auto;background:none;border:1px solid #30363d;border-radius:8px;color:#7d8590;font-size:11px;padding:3px 10px;cursor:pointer;font-weight:600}
+.btn-copy:active{background:#21262d;color:#e6edf3}
 .ans-body{flex:1;padding:14px 16px;font-size:17px;line-height:1.75;color:#e6edf3;overflow-y:auto}
 .ans-body strong{color:#58a6ff}
 
@@ -225,6 +227,7 @@ html{height:-webkit-fill-available}
       <div class="prov-row">
         <span class="tag tag-stt" id="tag-stt">🎙 Deepgram</span>
         <span class="tag tag-ai" id="tag-ai">🧠 Groq</span>
+        <button class="btn-copy" id="btn-copy" onclick="copyAns()">📋 Copy</button>
       </div>
       <div class="ans-body" id="ans-body"></div>
     </div>
@@ -471,12 +474,15 @@ let dgWs = null;
 let dgCapRec = null;       // WS audio recorder ref (for cleanup)
 let storyBuf    = '';
 let storyFlushT = null;
-const THRESH = 0.013, SIL_MS = 1500;
+const THRESH = 0.015, SIL_MS = 1500;
 
 async function startListen() {
   stopAll();
   try {
-    stream   = await navigator.mediaDevices.getUserMedia({ audio:true, video:false });
+    stream   = await navigator.mediaDevices.getUserMedia({
+      audio: { noiseSuppression:true, echoCancellation:true, autoGainControl:true },
+      video: false
+    });
     actx     = new (window.AudioContext || window.webkitAudioContext)();
     analyser = actx.createAnalyser();
     analyser.fftSize = 512;
@@ -490,6 +496,7 @@ async function startListen() {
     setCaption('', 'interim');
     document.getElementById('stt-badge').textContent = '● Connecting...';
     setS('listen');
+    acquireWakeLock();
     runVAD();
 
     // WS captions: optional bonus — if fails, app still works perfectly
@@ -523,7 +530,7 @@ function tryWsCaptions() {
     const { dg } = cfg();
     const ws = new WebSocket(
       'wss://api.deepgram.com/v1/listen?' +
-      'model=nova-3&language=en-IN&smart_format=true&' +
+      'model=nova-3&language=en-IN&smart_format=true&filler_words=false&' +
       'interim_results=true&endpointing=600&utterance_end_ms=1200&' +
       'keyterm=React&keyterm=Redux&keyterm=Node.js&keyterm=Express&keyterm=MongoDB' +
       '&keyterm=MySQL&keyterm=Redis&keyterm=Docker&keyterm=TypeScript&keyterm=JavaScript' +
@@ -746,8 +753,11 @@ async function doAIStream(q) {
 }
 
 async function _streamProvider(q, p) {
+  const ctrl = new AbortController();
+  const tid = (p.name === 'Cerebras') ? setTimeout(() => ctrl.abort(), 4000) : null;
   try {
     const r = await fetch(p.url, {
+      signal: ctrl.signal,
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + p.key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -755,6 +765,7 @@ async function _streamProvider(q, p) {
         messages: [{ role:'system', content:SYS }, { role:'user', content:q }]
       })
     });
+    if (tid) clearTimeout(tid);
     if (!r.ok) return false;
 
     const reader = r.body.getReader();
@@ -789,6 +800,7 @@ async function _streamProvider(q, p) {
     showAns(q, full, 'Deepgram', p.name + ' — ' + p.model.split('/').pop());
     return true;
   } catch(e) {
+    if (tid) clearTimeout(tid);
     console.warn('[' + p.name + '] stream fail:', e.message);
     return false;
   }
@@ -799,7 +811,9 @@ function _renderPartial(text, provider) {
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
     .replace(/\n{2,}/g, '<br><br>')
     .replace(/\n/g, '<br>');
-  document.getElementById('ans-body').innerHTML = html;
+  const body = document.getElementById('ans-body');
+  body.innerHTML = html;
+  body.scrollTop = body.scrollHeight;
   document.getElementById('tag-ai').textContent = '⚡ ' + provider;
 }
 
@@ -838,6 +852,37 @@ function showErr(title, detail) {
   document.getElementById('err-detail').textContent = detail||'';
   setS('err');
 }
+
+// ═══════════════════════════════════════════════════════════════
+//  COPY ANSWER
+// ═══════════════════════════════════════════════════════════════
+function copyAns() {
+  const text = document.getElementById('ans-body').innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('btn-copy');
+    btn.textContent = '✓ Copied';
+    setTimeout(() => { btn.textContent = '📋 Copy'; }, 2000);
+  }).catch(() => {});
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  WAKE LOCK (screen always on)
+// ═══════════════════════════════════════════════════════════════
+let wakeLock = null;
+async function acquireWakeLock() {
+  try {
+    if ('wakeLock' in navigator) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    }
+  } catch(_) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' &&
+      (CUR==='listen'||CUR==='wait'||CUR==='ans')) {
+    acquireWakeLock();
+  }
+});
 
 // ═══════════════════════════════════════════════════════════════
 //  MANUAL SEND (from textarea)
