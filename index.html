@@ -523,7 +523,13 @@ function tryWsCaptions() {
     const ws = new WebSocket(
       'wss://api.deepgram.com/v1/listen?' +
       'model=nova-3&language=en-IN&smart_format=true&' +
-      'interim_results=true&endpointing=600&utterance_end_ms=1200',
+      'interim_results=true&endpointing=600&utterance_end_ms=1200&' +
+      'keyterm=React&keyterm=Redux&keyterm=Node.js&keyterm=Express&keyterm=MongoDB' +
+      '&keyterm=MySQL&keyterm=Redis&keyterm=Docker&keyterm=TypeScript&keyterm=JavaScript' +
+      '&keyterm=BullMQ&keyterm=Socket.io&keyterm=WebRTC&keyterm=Microservices' +
+      '&keyterm=JWT&keyterm=OAuth&keyterm=RBAC&keyterm=CI%2FCD&keyterm=useEffect' +
+      '&keyterm=useState&keyterm=Nginx&keyterm=Kafka&keyterm=GraphQL&keyterm=Stripe' +
+      '&keyterm=Razorpay&keyterm=ABHA&keyterm=Idempotency&keyterm=Multi-tenant',
       ['token', dg]
     );
     ws.onopen = () => {
