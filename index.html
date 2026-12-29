@@ -146,39 +146,39 @@ html{height:-webkit-fill-available}
 
 <!-- ══════════ SETUP ══════════ -->
 <div id="setup" class="screen">
-  <div style="font-size:32px;text-align:center">🎙</div>
+  <div style="font-size:32px;text-align:center">📡</div>
   <div class="setup-title">Network Analyzer</div>
-  <div class="setup-sub">Ek baar keys daalo — save ho jaayengi</div>
+  <div class="setup-sub">Configure endpoints — settings saved locally</div>
 
   <div class="inp-grp">
-    <label>DEEPGRAM API KEY</label>
+    <label>PRIMARY ENDPOINT TOKEN</label>
     <input type="password" id="dg-key" placeholder="6ecca...">
   </div>
   <div class="inp-grp">
-    <label>GROQ API KEY</label>
+    <label>SECONDARY ENDPOINT TOKEN</label>
     <input type="password" id="groq-key" placeholder="gsk_...">
   </div>
   <div class="inp-grp">
-    <label>CEREBRAS API KEY <span style="color:#484f58">(AI fallback 1)</span></label>
+    <label>BACKUP NODE 1 <span style="color:#484f58">(optional)</span></label>
     <input type="password" id="cb-key" placeholder="csk-...">
-    <div class="optional">Optional — Groq fail hone pe</div>
+    <div class="optional">Optional — Secondary fail hone pe</div>
   </div>
   <div class="inp-grp">
-    <label>NVIDIA API KEY <span style="color:#484f58">(AI fallback 2)</span></label>
+    <label>BACKUP NODE 2 <span style="color:#484f58">(optional)</span></label>
     <input type="password" id="nv-key" placeholder="nvapi-...">
-    <div class="optional">Optional — Cerebras bhi fail hone pe</div>
+    <div class="optional">Optional — Backup Node 1 bhi fail hone pe</div>
   </div>
   <div class="inp-grp">
-    <label>GROQ MODEL</label>
+    <label>ANALYSIS ENGINE</label>
     <input type="text" id="groq-model" placeholder="qwen/qwen3.8-27b">
   </div>
   <div class="inp-grp">
-    <label>PIN LOCK <span style="color:#3fb950;font-size:10px">🔒 Recommended</span></label>
+    <label>ACCESS PIN <span style="color:#3fb950;font-size:10px">🔒 Recommended</span></label>
     <input type="password" id="pin-set" placeholder="4 digit PIN (e.g. 1234)" maxlength="4" inputmode="numeric">
-    <div class="optional">App khulne se pehle PIN maangega — keys safe rahenge. Khali chhoddo = lock nahi</div>
+    <div class="optional">App khulne se pehle PIN maangega. Khali chhoddo = lock nahi</div>
   </div>
 
-  <button class="btn-save" onclick="saveSettings()">Save &amp; Start →</button>
+  <button class="btn-save" onclick="saveSettings()">Connect &amp; Start →</button>
 </div>
 
 <!-- ══════════ MAIN ══════════ -->
