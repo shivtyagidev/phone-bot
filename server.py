@@ -3,7 +3,34 @@ Interview Copilot — Local HTTPS Server
 Phone pe Chrome mein kholo: https://192.168.X.X:8443
 (Pehli baar certificate warning aayegi — Advanced > Proceed dabao)
 """
-import http.server, ssl, socketserver, os, socket, sys, tempfile
+import sys, os
+
+# Agar is Python mein cryptography nahi hai (e.g. LibreOffice Python),
+# toh 'py' ya 'python3' launcher se sahi Python dhundh ke restart karo.
+try:
+    import cryptography as _c; del _c
+except ImportError:
+    import subprocess, shutil
+    # PYTHONHOME/PYTHONPATH (e.g. LibreOffice) inherit honge toh Python 3.12
+    # bhi wrong prefix use karta hai — clean env pass karo
+    _env = {k: v for k, v in os.environ.items()
+            if k not in ('PYTHONHOME', 'PYTHONPATH')}
+    for _candidate in ('py', 'python3', 'python'):
+        _exe = shutil.which(_candidate)
+        if not _exe:
+            continue
+        try:
+            if subprocess.run([_exe, '-c', 'import cryptography'],
+                              capture_output=True, timeout=3,
+                              env=_env).returncode == 0:
+                os.execve(_exe, [_exe] + sys.argv, _env)
+        except (subprocess.TimeoutExpired, OSError):
+            continue
+    print("\n[ERROR] cryptography package nahi mila.")
+    print("        Run karo: pip install cryptography")
+    sys.exit(1)
+
+import http.server, ssl, socketserver, socket, tempfile
 
 PORT = 8443
 os.chdir(os.path.dirname(os.path.abspath(__file__)))

@@ -793,7 +793,10 @@ function onFinalTranscript(transcript) {
     scheduleStoryFlush();
     if (CUR === 'proc') {
       // mic was off (came via REST STT) — restart it so user can continue speaking
-      startListen().then(() => { setS('wait'); setCaption(storyBuf, 'story'); });
+      startListen().then(() => {
+        if (CUR === 'listen') { setS('wait'); setCaption(storyBuf, 'story'); }
+        // if CUR==='err' (mic denied), error state stays — don't override
+      });
     } else {
       setS('wait');
     }
