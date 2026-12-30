@@ -643,6 +643,7 @@ function stopAndSend() {
   if (silT) { clearTimeout(silT); silT=null; }
   if (dgCapRec && dgCapRec.state!=='inactive') { dgCapRec.stop(); dgCapRec=null; }
   if (dgWs) { dgWs.onclose=null; dgWs.close(); dgWs=null; }
+  _userEditing = false;
   setS('proc');
 
   function _releaseMedia() {
@@ -945,6 +946,7 @@ function showAns(q, ans, stt, ai) {
   if (_history.length > 3) _history.shift();
 
   // clear caption box — answer screen pe clean slate
+  _userEditing = false;
   const cb = document.getElementById('cap-box');
   if(cb){ cb.value=''; cb.className='cap-interim'; autoResizeCap(); }
 
