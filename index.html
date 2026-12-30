@@ -429,14 +429,14 @@ function saveSettings() {
   if (!dg || !groq) { alert('Deepgram aur Groq key zaroori hain'); return; }
   localStorage.setItem('dg', dg);
   localStorage.setItem('groq', groq);
-  if (cb) localStorage.setItem('cb', cb);
-  if (nv) localStorage.setItem('nv', nv);
+  cb ? localStorage.setItem('cb', cb) : localStorage.removeItem('cb');
+  nv ? localStorage.setItem('nv', nv) : localStorage.removeItem('nv');
   const gm = document.getElementById('gm-key').value.trim();
   const cfId = document.getElementById('cf-id').value.trim();
   const cfTok = document.getElementById('cf-token').value.trim();
-  if (gm) localStorage.setItem('gm', gm);
-  if (cfId) localStorage.setItem('cf_id', cfId);
-  if (cfTok) localStorage.setItem('cf_token', cfTok);
+  gm    ? localStorage.setItem('gm', gm)           : localStorage.removeItem('gm');
+  cfId  ? localStorage.setItem('cf_id', cfId)      : localStorage.removeItem('cf_id');
+  cfTok ? localStorage.setItem('cf_token', cfTok)  : localStorage.removeItem('cf_token');
   localStorage.setItem('model', model);
   if (pin && /^\d{4}$/.test(pin)) localStorage.setItem('pin', pin);
   else if (pin === '') localStorage.removeItem('pin');
@@ -653,6 +653,7 @@ function stopAndSend() {
 
   if (recorder && recorder.state!=='inactive') {
     recorder.onstop = async () => {
+      if (CUR !== 'proc') return; // cancelled mid-processing — ignore old recording
       const blob = new Blob(chunks, { type:'audio/webm' });
       _releaseMedia();
       if (blob.size < 3000) { setS('idle'); return; } // too short — silence only
@@ -686,7 +687,7 @@ function scheduleStoryFlush() {
 function triggerStoryFlush() {
   if (!storyBuf) return;
   const q = storyBuf; storyBuf = '';
-  if (isDuplicate(q)) { setS('idle'); return; }
+  if (isDuplicate(q)) { startListen(); return; }
   _lastSentText = q; _lastSentTs = Date.now();
   stopAll();
   doAIStream(q);
@@ -789,8 +790,13 @@ function onFinalTranscript(transcript) {
   if (intent === 'STORY_WAIT') {
     storyBuf = storyBuf ? storyBuf + ' ' + transcript : transcript;
     setCaption(storyBuf, 'story');
-    setS('wait');
     scheduleStoryFlush();
+    if (CUR === 'proc') {
+      // mic was off (came via REST STT) — restart it so user can continue speaking
+      startListen().then(() => { setS('wait'); setCaption(storyBuf, 'story'); });
+    } else {
+      setS('wait');
+    }
     return;
   }
 
