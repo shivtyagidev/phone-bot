@@ -769,11 +769,13 @@ async function doSTTcloudflare(blob) {
 //  INTENT GATE HANDLER
 // ═══════════════════════════════════════════════════════════════
 function onFinalTranscript(transcript) {
-  // Reset VAD so energy VAD doesn't double-fire for same utterance
+  // Only process in active states — prevents stale STT from firing after manualSend
+  if (CUR !== 'listen' && CUR !== 'wait' && CUR !== 'proc') return;
+
   spoke = false;
   if (silT) { clearTimeout(silT); silT = null; }
 
-  if (isDuplicate(transcript)) { setCaption('', 'interim'); return; }
+  if (isDuplicate(transcript)) { setCaption('', 'interim'); if (CUR === 'proc') startListen(); return; }
 
   const intent = classifyIntent(transcript);
 
