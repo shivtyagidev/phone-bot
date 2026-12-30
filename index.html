@@ -94,8 +94,8 @@ html{height:-webkit-fill-available}
 .cap-box-wrap{display:flex;align-items:flex-start;gap:8px;padding:10px 14px 8px;border-bottom:1px solid #21262d;flex-shrink:0}
 #cap-box{flex:1;background:transparent;border:none;color:#e6edf3;font-size:15px;line-height:1.5;resize:none;overflow:hidden;outline:none;min-height:22px;max-height:120px;font-family:inherit;padding:0;transition:color .2s}
 #cap-box::placeholder{color:#30363d}
-#cap-box.cap-interim{color:#484f58}
-#cap-box.cap-final{color:#7d8590}
+#cap-box.cap-interim{color:#8b949e}
+#cap-box.cap-final{color:#cdd9e5}
 #cap-box.cap-story{color:#e3b341}
 .stt-badge{font-size:10px;color:#3fb950;letter-spacing:.5px;font-weight:700;opacity:.6;white-space:nowrap;padding-top:3px}
 
@@ -512,6 +512,7 @@ let dgWs = null;
 let dgCapRec = null;       // WS audio recorder ref (for cleanup)
 let storyBuf    = '';
 let storyFlushT = null;
+let _userEditing = false;  // true jab user textarea mein type kar raha ho
 const THRESH = 0.015, SIL_MS = 1500;
 
 async function startListen() {
@@ -526,7 +527,7 @@ async function startListen() {
     analyser.fftSize = 512;
     actx.createMediaStreamSource(stream).connect(analyser);
 
-    chunks = []; spoke = false;
+    chunks = []; spoke = false; _userEditing = false;
     recorder = new MediaRecorder(stream);
     recorder.ondataavailable = e => { if(e.data.size>0) chunks.push(e.data); };
     recorder.start(100);
@@ -552,10 +553,16 @@ function runVAD() {
     const rms = Math.sqrt(s/arr.length);
     document.getElementById('vol-bar').style.width = Math.min(100, rms*600)+'%';
     if (rms > THRESH) {
+      if (_userEditing) {
+        // user bolne laga — voice priority, typed text clear karo
+        _userEditing = false;
+        const cb = document.getElementById('cap-box');
+        if (cb) { cb.value = ''; autoResizeCap(); }
+      }
       spoke = true;
       if (silT) { clearTimeout(silT); silT=null; }
     } else if (spoke && !silT) {
-      silT = setTimeout(() => { silT=null; if(CUR==='listen'||CUR==='wait') stopAndSend(); }, SIL_MS);
+      silT = setTimeout(() => { silT=null; if(!_userEditing && (CUR==='listen'||CUR==='wait')) stopAndSend(); }, SIL_MS);
     }
     if (CUR==='listen'||CUR==='wait') raf = requestAnimationFrame(tick);
   }
@@ -796,6 +803,7 @@ function onFinalTranscript(transcript) {
 function setCaption(text, type) {
   const el = document.getElementById('cap-box');
   if (!el) return;
+  if (_userEditing) return; // user type kar raha hai — overwrite mat karo
   el.value = text;
   el.className = 'cap-' + (type==='story' ? 'story' : type==='final' ? 'final' : 'interim');
   autoResizeCap();
@@ -1004,12 +1012,15 @@ async function manualSend() {
   const el = document.getElementById('cap-box');
   const txt = el.value.trim();
   if(!txt) return;
-  el.value=''; autoResizeCap();
+  el.value=''; autoResizeCap(); _userEditing = false;
   if(CUR==='listen'||CUR==='wait'||CUR==='proc'){ stopAll(); storyBuf=''; }
   if(autoRestartTimer){ clearTimeout(autoRestartTimer); autoRestartTimer=null; }
   _lastSentText = txt; _lastSentTs = Date.now();
   await doAIStream(txt);
 }
+document.getElementById('cap-box').addEventListener('input', () => {
+  _userEditing = !!document.getElementById('cap-box').value.trim();
+});
 document.getElementById('cap-box').addEventListener('keydown', e => {
   if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); manualSend(); }
 });
