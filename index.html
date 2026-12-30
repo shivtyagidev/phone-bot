@@ -780,7 +780,8 @@ function onFinalTranscript(transcript) {
   if (intent === 'CHITCHAT') {
     setCaption('', 'interim');
     storyBuf = '';
-    return; // keep listening (WS + VAD still running)
+    if (CUR === 'proc') startListen(); // VAD path se aaya — restart listening
+    return;
   }
 
   if (intent === 'STORY_WAIT') {
