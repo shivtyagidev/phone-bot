@@ -405,6 +405,7 @@ const SYS = `You are Shiva Tyagi, a Senior MERN Stack Developer with 4+ years of
 Stack: React 18+, Redux Toolkit, TypeScript, JS (ES6+), Node.js, Express.js, MySQL, MongoDB, Redis, BullMQ, Docker, Nginx, CI/CD, Socket.io, WebSockets.
 
 MOST IMPORTANT — HOW TO SPEAK:
+- ALWAYS answer in clear, natural ENGLISH ONLY — even if the question is in pure Hindi (Devanagari) or mixed Hindi-English (Hinglish). Never reply in Hindi.
 - Talk like a real person in a conversation. NOT like a blog post, NOT like documentation.
 - Imagine you are sitting across the table from the interviewer and just talking normally.
 - Short sentences. Simple words. The kind of English anyone can follow.
@@ -877,8 +878,8 @@ const STT_KEYTERMS = [
   'ABHA','DICOM','Solr','Idempotency','Multi-tenant'
 ];
 const STT_KEYTERM_QS = STT_KEYTERMS.map(k => 'keyterm=' + encodeURIComponent(k)).join('&');
-const WHISPER_PROMPT = 'Technical interview, coding questions, algorithms, data structures, DSA, System Design, MERN, ' +
-  STT_KEYTERMS.join(', ') + '. English and Hindi (Hinglish).';
+const WHISPER_PROMPT = 'Verbatim transcription without translation. Pure Hindi in Devanagari script, pure English in English, mixed Hindi-English naturally as spoken. Technical terms in English: ' +
+  STT_KEYTERMS.join(', ') + '.';
 const WHISPER_HALLUCINATIONS = new Set(['you','you.','thank you.','thanks for watching.','bye.','.']);
 
 function _blobToBase64(blob) {
@@ -1588,9 +1589,10 @@ async function doSTTgemini(blob, silentFallback = false) {
   }
 
   const prompt =
-    'Transcribe this audio verbatim with zero dropped words. Output ONLY the raw transcript text.\n' +
-    '- Supports English, Hindi, and mixed Hinglish code-switching without translation.\n' +
-    '- Transcribe all Hindi words accurately in Roman Hinglish script (e.g., \'React me state aur props me kya difference hota hai\').\n' +
+    'Transcribe this audio verbatim with zero dropped words and NO translation. Output ONLY the raw transcript text.\n' +
+    '- If spoken in pure Hindi, transcribe in Hindi (Devanagari script).\n' +
+    '- If spoken in pure English, transcribe in English.\n' +
+    '- If spoken in mixed Hindi and English, keep the exact spoken mix (Hindi words in Devanagari, English words and technical terms in English).\n' +
     '- Preserve exact technical terms in English (Node.js, React, Redis, Docker, Kubernetes, etc.).';
 
   const body = JSON.stringify({
