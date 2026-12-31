@@ -1087,9 +1087,7 @@ function _onRawAudioFrame(float32) {
   }
 
   if (rms > thresh) {
-    if (_userEditing && (CUR === 'listen' || CUR === 'wait')) {
-      resetCapBox();
-    }
+    // NEVER wipe text the user is actively typing in #cap-box!
     spoke = true;
     if (silT) { clearTimeout(silT); silT = null; }
   } else if (spoke && !silT) {
@@ -1105,11 +1103,36 @@ async function startListen() {
   stopAll();
   autoMode = true;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      // Disable echoCancellation & noiseSuppression (no speaker output on phone; avoids WebRTC DSP startup lag & clipping laptop audio)
-      audio: { noiseSuppression:false, echoCancellation:false, autoGainControl:true, channelCount:1 },
-      video: false
-    });
+    // Create & resume AudioContext SYNCHRONOUSLY inside user tap gesture (fixes mobile Chrome/Safari silent mic!)
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) throw new Error('AudioContext not supported');
+    try { actx = new AudioCtx({ latencyHint: 'interactive' }); }
+    catch (_) { actx = new AudioCtx(); }
+    if (actx.state === 'suspended') {
+      actx.resume().catch(() => {});
+    }
+
+    // Flexible getUserMedia with fallbacks (avoids OverconstrainedError on mobile mics)
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { noiseSuppression:false, echoCancellation:false, autoGainControl:true },
+        video: false
+      });
+    } catch (_) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { noiseSuppression:true, echoCancellation:true, autoGainControl:true },
+          video: false
+        });
+      } catch (__) {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      }
+    }
+
+    if (actx.state === 'suspended') {
+      try { await actx.resume(); } catch (_) {}
+    }
+
     // Detect if a phone call or OS steals the mic mid-interview
     const audioTrack = stream.getAudioTracks && stream.getAudioTracks()[0];
     if (audioTrack) {
@@ -1123,10 +1146,6 @@ async function startListen() {
     }
     _noiseFloor = 0.005;
     dgReconnectAttempt = 0;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    try { actx = new AudioCtx({ latencyHint: 'interactive' }); }
-    catch (_) { actx = new AudioCtx(); }
-    if (actx.state === 'suspended') { try { await actx.resume(); } catch (_) {} }
     micSrc = actx.createMediaStreamSource(stream);
     zeroGain = actx.createGain();
     zeroGain.gain.value = 0;
@@ -1136,7 +1155,7 @@ async function startListen() {
     _pcmSendBuf = [];
     _pcmSendLen = 0;
     spoke = false;
-    resetCapBox();
+    if (!_userEditing) resetCapBox();
     _updateSpeedBtn();
     document.getElementById('stt-badge').textContent = '● Connecting...';
     setS('listen');
@@ -1168,10 +1187,18 @@ async function startListen() {
       };
       micSrc.connect(scriptNode);
       scriptNode.connect(zeroGain);
+      workletOk = true;
+    }
+    if (!workletOk) {
+      throw new Error('Browser audio capture supported nahi hai');
+    }
+    if (actx.state !== 'running') {
+      const b = document.getElementById('stt-badge');
+      if (b) b.textContent = '● Audio Paused';
     }
   } catch(e) {
-    autoMode = false;
-    showErr('Mic access nahi mila', e.message);
+    stopAll();
+    showErr('Mic access nahi mila', e.message || String(e));
   }
 }
 
@@ -1602,6 +1629,7 @@ async function doSTTgemini(blob, silentFallback = false) {
 //  UNIFIED AUTO-GATE HANDLER (exact port of PC bot _handle_auto_utterance_text)
 // ═══════════════════════════════════════════════════════════════
 async function onFinalTranscript(transcript, providerName = 'Deepgram Live') {
+  if (_userEditing) return; // never hijack the screen while user is manually typing
   if (CUR !== 'listen' && CUR !== 'wait' && CUR !== 'proc' && CUR !== 'ans') return;
   const raw = (transcript || '').trim().replace(/\s+/g, ' ');
   if (!raw) return;
@@ -2042,8 +2070,13 @@ async function manualSend() {
   if (autoMode) _resetPcmBuffer(); // keep mic + raw PCM WS alive continuously (PC bot style)
   await doAIStream(txt, label);
 }
+document.getElementById('cap-box').addEventListener('focus', () => {
+  // Resume AudioContext if suspended on tap (backup unlock on mobile)
+  if (autoMode && actx && actx.state === 'suspended') { actx.resume().catch(() => {}); }
+});
 document.getElementById('cap-box').addEventListener('input', () => {
-  _userEditing = !!document.getElementById('cap-box').value.trim();
+  const val = document.getElementById('cap-box').value;
+  _userEditing = !!val.trim();
   autoResizeCap();
 });
 document.getElementById('cap-box').addEventListener('keydown', e => {
