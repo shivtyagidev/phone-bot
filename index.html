@@ -78,6 +78,9 @@ html{height:-webkit-fill-available}
 .btn-copy:active{background:#21262d;color:#e6edf3}
 .ans-body{flex:1;padding:14px 16px;font-size:17px;line-height:1.75;color:#e6edf3;overflow-y:auto}
 .ans-body strong{color:#58a6ff}
+.ans-body pre{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:10px 12px;margin:8px 0;overflow-x:auto;font-size:13px;line-height:1.5}
+.ans-body code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#161b22;padding:1px 5px;border-radius:4px;font-size:14px;color:#79c0ff}
+.ans-body pre code{background:transparent;padding:0;color:#e6edf3;font-size:13px}
 
 /* ── ERROR ── */
 #s-err{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center}
@@ -943,76 +946,12 @@ function consumeLiveText() {
   return live;
 }
 
-function _pickAudioMime() {
-  if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
-  for (const m of ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']) {
-    try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (_) {}
-  }
-  return '';
-}
-
 function _mimeToExt(mime) {
   const m = (mime || '').toLowerCase();
   if (m.includes('mp4') || m.includes('m4a')) return 'mp4';
   if (m.includes('ogg')) return 'ogg';
   if (m.includes('wav')) return 'wav';
   return 'webm';
-}
-
-function _arrayBufferToBase64(buf) {
-  const bytes = new Uint8Array(buf);
-  let bin = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-  }
-  return btoa(bin);
-}
-
-async function _blobToWav16kBase64(blob) {
-  const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  if (!AudioCtx || !OfflineCtx) throw new Error('no web audio');
-  const tmpCtx = new AudioCtx();
-  try {
-    const ab = await blob.arrayBuffer();
-    const decoded = await tmpCtx.decodeAudioData(ab.slice(0));
-    const targetRate = 16000;
-    const frameCount = Math.max(1, Math.ceil(decoded.duration * targetRate));
-    const offCtx = new OfflineCtx(1, frameCount, targetRate);
-    const src = offCtx.createBufferSource();
-    src.buffer = decoded;
-    src.connect(offCtx.destination);
-    src.start(0);
-    const rendered = await offCtx.startRendering();
-    const samples = rendered.getChannelData(0);
-
-    const dataLen = samples.length * 2;
-    const wavBuf = new ArrayBuffer(44 + dataLen);
-    const view = new DataView(wavBuf);
-    const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
-    writeStr(0, 'RIFF');
-    view.setUint32(4, 36 + dataLen, true);
-    writeStr(8, 'WAVE');
-    writeStr(12, 'fmt ');
-    view.setUint32(16, 16, true);
-    view.setUint16(20, 1, true);
-    view.setUint16(22, 1, true);
-    view.setUint32(24, targetRate, true);
-    view.setUint32(28, targetRate * 2, true);
-    view.setUint16(32, 2, true);
-    view.setUint16(34, 16, true);
-    writeStr(36, 'data');
-    view.setUint32(40, dataLen, true);
-    let offset = 44;
-    for (let i = 0; i < samples.length; i++, offset += 2) {
-      const s = Math.max(-1, Math.min(1, samples[i]));
-      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-    }
-    return { b64: _arrayBufferToBase64(wavBuf), mime: 'audio/wav' };
-  } finally {
-    try { await tmpCtx.close(); } catch (_) {}
-  }
 }
 
 // Downsample arbitrary native rate (48kHz / 44.1kHz / etc.) -> 16kHz Int16 PCM
@@ -1525,17 +1464,7 @@ async function doSTTcloudflare(blob, silentFallback = false) {
   const ctrl = new AbortController();
   const tid  = setTimeout(() => ctrl.abort(), 12000);
   try {
-    let b64Audio;
-    if ((blob.type || '').includes('wav')) {
-      b64Audio = await _blobToBase64(blob);
-    } else {
-      try {
-        const wav = await _blobToWav16kBase64(blob);
-        b64Audio = wav.b64;
-      } catch (_) {
-        b64Audio = await _blobToBase64(blob);
-      }
-    }
+    const b64Audio = await _blobToBase64(blob);
     const r = await fetch(
       `https://api.cloudflare.com/client/v4/accounts/${cf_id}/ai/run/@cf/openai/whisper-large-v3-turbo`,
       {
@@ -1561,7 +1490,7 @@ async function doSTTcloudflare(blob, silentFallback = false) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  GEMINI AUDIO STT (4th fallback — verbatim Roman Hinglish like PC bot)
+//  GEMINI AUDIO STT (4th fallback — verbatim Hindi/English/mixed)
 // ═══════════════════════════════════════════════════════════════
 async function doSTTgemini(blob, silentFallback = false) {
   if (!silentFallback) document.getElementById('proc-label').textContent = 'Gemini STT: audio fallback...';
@@ -1576,17 +1505,10 @@ async function doSTTgemini(blob, silentFallback = false) {
     return;
   }
 
-  let audioPayload;
-  if ((blob.type || '').includes('wav')) {
-    audioPayload = { b64: await _blobToBase64(blob), mime: 'audio/wav' };
-  } else {
-    try {
-      audioPayload = await _blobToWav16kBase64(blob);
-    } catch (_) {
-      const b64 = await _blobToBase64(blob);
-      audioPayload = { b64, mime: (blob.type || 'audio/webm').split(';')[0] };
-    }
-  }
+  const audioPayload = {
+    b64: await _blobToBase64(blob),
+    mime: (blob.type || 'audio/wav').split(';')[0]
+  };
 
   const prompt =
     'Transcribe this audio verbatim with zero dropped words and NO translation. Output ONLY the raw transcript text.\n' +
@@ -1853,15 +1775,21 @@ async function doAIStream(q, sttLabel = 'Deepgram Live') {
   if (gm)   providers.push({ name:'Gemini',   url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',key:gm,   models:['gemini-2.0-flash-lite','gemini-2.5-flash'],  timeout:5000 });
   if (nv)   providers.push({ name:'Nvidia',   url:'https://integrate.api.nvidia.com/v1/chat/completions',                   key:nv,   models:['meta/llama-3.1-70b-instruct'],               timeout:6000 });
 
+  const aiErrors = [];
   for (const p of providers) {
     if (_reqId !== myId) return; // newer question aaya — discard
-    const ok = await _streamProvider(q, p, myId);
+    const ok = await _streamProvider(q, p, myId, aiErrors);
     if (ok) return;
   }
-  if (_reqId === myId) showErr('AI Error', 'Cerebras + Groq + Gemini + Nvidia sab fail');
+  if (_reqId === myId) {
+    const detail = aiErrors.length
+      ? aiErrors.join(' | ')
+      : 'Koi AI key configure nahi hai (Setup check karo)';
+    showErr('AI Error', detail);
+  }
 }
 
-async function _streamProvider(q, p, myId) {
+async function _streamProvider(q, p, myId, aiErrors) {
   for (const mname of p.models) {
     if (_reqId !== myId) return false;
     const ctrl = new AbortController();
@@ -1877,7 +1805,10 @@ async function _streamProvider(q, p, myId) {
         })
       });
       clearTimeout(tid);
-      if (!r.ok) continue; // try next model
+      if (!r.ok) {
+        if (aiErrors) aiErrors.push(`${p.name}(${mname.split('/').pop()}): ${r.status}`);
+        continue; // try next model
+      }
 
       // 15s hard cap on streaming — if model stalls mid-response, abort + try next
       const streamTid = setTimeout(() => ctrl.abort(), 15000);
@@ -1914,19 +1845,47 @@ async function _streamProvider(q, p, myId) {
       return true;
     } catch(e) {
       clearTimeout(tid);
+      if (aiErrors) aiErrors.push(`${p.name}(${mname.split('/').pop()}): ${e && e.name === 'AbortError' ? 'timeout' : 'err'}`);
       continue; // try next model
     }
   }
   return false;
 }
 
+// Escapes HTML so React/JSX (<Button />, a < b) never disappears, and renders ```code``` + `inline` + **bold**
+function _escapeHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function formatAnswerHtml(rawText, normalizeBullets = false) {
+  const blocks = [];
+  let text = _escapeHtml(rawText);
+  // Extract fenced code blocks before line/bold formatting
+  text = text.replace(/```[a-zA-Z0-9_-]*\n?([\s\S]*?)```/g, (_, code) => {
+    const idx = blocks.push(`<pre><code>${code.replace(/\n$/, '')}</code></pre>`) - 1;
+    return `\u0000CB${idx}\u0000`;
+  });
+  // Handle unclosed trailing code fence during streaming smoothly
+  text = text.replace(/```[a-zA-Z0-9_-]*\n?([\s\S]*)$/, (_, code) => {
+    const idx = blocks.push(`<pre><code>${code}</code></pre>`) - 1;
+    return `\u0000CB${idx}\u0000`;
+  });
+  // Inline code
+  text = text.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+  // Bold
+  text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  if (normalizeBullets) text = text.replace(/^(•|-)\s/gm, '• ');
+  text = text.replace(/\n{2,}/g, '<br><br>').replace(/\n/g, '<br>');
+  // Restore code blocks intact
+  return text.replace(/\u0000CB(\d+)\u0000/g, (_, i) => blocks[Number(i)] || '');
+}
+
 function _renderPartial(text, provider) {
-  const html = text
-    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\n{2,}/g, '<br><br>')
-    .replace(/\n/g, '<br>');
   const body = document.getElementById('ans-body');
-  body.innerHTML = html;
+  body.innerHTML = formatAnswerHtml(text, false);
   body.scrollTop = body.scrollHeight;
   document.getElementById('tag-ai').textContent = '⚡ ' + provider;
 }
@@ -1949,12 +1908,7 @@ function showAns(q, ans, stt, ai) {
   document.getElementById('q-text').textContent   = 'Q: '+q;
   document.getElementById('tag-stt').textContent  = '🎙 '+stt;
   document.getElementById('tag-ai').textContent   = '🧠 '+ai;
-  const html = ans
-    .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
-    .replace(/^(•|-)\s/gm,'<br>• ')
-    .replace(/\n{2,}/g,'<br><br>')
-    .replace(/\n/g,'<br>');
-  document.getElementById('ans-body').innerHTML = html;
+  document.getElementById('ans-body').innerHTML = formatAnswerHtml(ans, true);
   document.getElementById('content').scrollTop = 0;
   setS('ans');
 
@@ -2000,9 +1954,16 @@ async function acquireWakeLock() {
   } catch(_) {}
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' &&
-      (CUR==='listen'||CUR==='wait'||CUR==='ans')) {
-    acquireWakeLock();
+  if (document.visibilityState === 'visible') {
+    if (CUR === 'listen' || CUR === 'wait' || CUR === 'ans') acquireWakeLock();
+    // Resume AudioContext if OS suspended it while app was in background
+    if (autoMode && actx && actx.state === 'suspended') {
+      actx.resume().catch(() => {});
+    }
+    // Reconnect Deepgram WS if OS closed it while backgrounded
+    if (autoMode && stream && !dgWs) {
+      tryWsCaptions();
+    }
   }
 });
 
