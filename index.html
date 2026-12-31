@@ -91,13 +91,20 @@ html{height:-webkit-fill-available}
 .pin-btn:active{background:#21262d}
 
 /* ── CAPTION BOX ── */
-.cap-box-wrap{display:flex;align-items:flex-start;gap:8px;padding:10px 14px 8px;border-bottom:1px solid #21262d;flex-shrink:0}
-#cap-box{flex:1;background:transparent;border:none;color:#e6edf3;font-size:15px;line-height:1.5;resize:none;overflow:hidden;outline:none;min-height:22px;max-height:120px;font-family:inherit;padding:0;transition:color .2s}
-#cap-box::placeholder{color:#30363d}
+.cap-box-wrap{display:flex;align-items:flex-end;gap:8px;padding:10px 12px 8px;border-bottom:1px solid #21262d;flex-shrink:0}
+#cap-box{flex:1;background:transparent;border:none;color:#e6edf3;font-size:15px;line-height:1.45;resize:none;overflow-y:hidden;outline:none;height:22px;min-height:22px;max-height:45vh;font-family:inherit;padding:2px 0;transition:color .2s}
+#cap-box::placeholder{color:#484f58}
 #cap-box.cap-interim{color:#8b949e}
 #cap-box.cap-final{color:#cdd9e5}
 #cap-box.cap-story{color:#e3b341}
-.stt-badge{font-size:10px;color:#3fb950;letter-spacing:.5px;font-weight:700;opacity:.6;white-space:nowrap;padding-top:3px}
+.cap-actions{display:flex;align-items:center;gap:6px;flex-shrink:0;padding-bottom:1px}
+.btn-cap{border:none;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;line-height:1;transition:opacity .15s,background .15s}
+.btn-cap:active{transform:scale(.94)}
+.btn-cap-clear{background:#21262d;color:#8b949e;display:none}
+.btn-cap-clear.show{display:flex}
+.btn-cap-send{background:#21262d;color:#484f58;font-size:14px}
+.btn-cap-send.ready{background:#1f6feb;color:#fff}
+.stt-badge{font-size:10px;color:#3fb950;letter-spacing:.5px;font-weight:700;opacity:.75;white-space:nowrap}
 
 /* ── BOTTOM BAR ── */
 .bottombar{padding:10px 14px 16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));border-top:1px solid #21262d;flex-shrink:0}
@@ -197,13 +204,17 @@ html{height:-webkit-fill-available}
 <div id="main" class="screen">
   <div class="topbar">
     <span class="topbar-title">NETWORK ANALYZER</span>
+    <span id="stt-badge" class="stt-badge" style="margin-left:auto;margin-right:10px">● Ready</span>
     <button class="btn-gear" onclick="goSetup()">⚙</button>
   </div>
 
   <!-- expanding caption + input box -->
   <div class="cap-box-wrap">
     <textarea id="cap-box" rows="1" placeholder="Bolo ya type karo..." spellcheck="false"></textarea>
-    <span id="stt-badge" class="stt-badge">● Ready</span>
+    <div class="cap-actions">
+      <button type="button" id="btn-cap-clear" class="btn-cap btn-cap-clear" onclick="clearCaptionBox()" title="Clear">✕</button>
+      <button type="button" id="btn-cap-send" class="btn-cap btn-cap-send" onclick="manualSend()" title="Send now">➤</button>
+    </div>
   </div>
 
   <div class="content" id="content">
@@ -258,72 +269,248 @@ html{height:-webkit-fill-available}
 
 <script>
 // ═══════════════════════════════════════════════════════════════
-//  RESUME + SYSTEM PROMPT
+//  RESUME + TARGET JD + SYSTEM PROMPT (synced with ultra-voice-copilot-working)
 // ═══════════════════════════════════════════════════════════════
-const RESUME = `CANDIDATE: Shiva Tyagi — Senior MERN Stack Developer, 4+ years
+const RESUME = `CANDIDATE PROFILE
+Name: Shiva Tyagi
+Location: Noida, India
+Notice Period: 20 Days
+Preferred Locations: Noida, Gurugram, Bangalore, Pune, Hyderabad, Remote
+Languages: English (Professional), Hindi (Native)
 
-SKILLS:
-Frontend: React.js v18+, Redux Toolkit, TypeScript, JavaScript ES6+, Material UI, Tailwind CSS, WebRTC
-Backend: Node.js, Express.js, REST APIs, Microservices, Nginx, Event-Driven, Async Programming
-Databases: MySQL (Sequelize, Indexing), MongoDB (Mongoose), Redis (Caching, Pub/Sub, BullMQ)
-DevOps: Docker, GitLab CI/CD, GitHub Actions, Git
-Auth: JWT, OAuth 2.0, RBAC, AES-256, Rate Limiting
-APIs: Stripe, Razorpay, WhatsApp Business API, Zoom SDK, Gmail API, Socket.io, ABHA API
+PROFESSIONAL SUMMARY
+MERN Stack Developer with 4+ years of hands-on experience engineering scalable enterprise
+applications using React.js (18+), Node.js, Express.js, and MySQL across FinTech, HealthTech,
+and SaaS domains. Proven track record of mentoring 4 junior developers, conducting code reviews,
+and delivering 500+ production RESTful APIs with measurable impact: 90% fraud reduction,
+40% faster API response times, and 25% fewer production defects via automated CI/CD and TDD.
 
-ACHIEVEMENTS:
-- 90% fraud reduction — MD5 image hashing, Expense Management (FinTech Dubai)
-- 40% API latency improvement — MySQL indexing + Redis caching
-- 500+ production REST APIs — FinTech, HealthTech, LMS, multi-tenant SaaS
-- Mentored 4 junior devs — 30% sprint velocity increase
-- 60% faster approval dashboard — React 18 + Redux Toolkit
-- 25% fewer production bugs — CI/CD + TDD
+TECHNICAL SKILLS
+Frontend:              React.js (v18+, Hooks, Custom Hooks, Context API), Redux Toolkit,
+                       JavaScript (ES6+), React Router, Material UI, Tailwind CSS, WebRTC
+Backend:               Node.js, Express.js, REST API Architecture, Middleware,
+                       Event-Driven Architecture, Asynchronous Programming,
+                       Microservices Architecture, Nginx (Reverse Proxy, Load Balancing)
+Databases & Tools:     MySQL (Sequelize, Indexing, Query Optimization), MongoDB (Mongoose),
+                       Redis (Caching, Pub/Sub, BullMQ Job Queues),
+                       GitLab CI/CD, GitHub Actions, Docker, Git
+Security & Architecture: JWT, OAuth 2.0, RBAC, AES-256 Encryption, Rate Limiting,
+                       Multi-Tenant SaaS (DB-per-tenant), Microservices, TDD, OOP, SOLID, Agile/Scrum
+Third-Party APIs:      Stripe, Razorpay, Paytm, WhatsApp Business API, Zoom SDK,
+                       Gmail API, Solr Search, ABHA API, Postman, Swagger
 
-EXPERIENCE:
-1. Elite Mindz — MERN Stack Developer (Jun 2024–Present, 1.5 yrs, Janakpuri Delhi)
-   Expense Management (FinTech Dubai): multi-tenant DB-per-tenant, MD5 fraud detection,
-   Stripe+Razorpay idempotency, Socket.io live approvals, WhatsApp notifications
+KEY ACHIEVEMENTS
+- Mentored & guided 4 junior developers — increased team sprint delivery velocity by 30%
+- Reduced fraudulent expense claims by 90% via MD5 image hashing & duplicate detection algorithms
+- Improved API response latency by 40% through MySQL indexing, query optimization, and Redis caching
+- Shipped 500+ production RESTful APIs across FinTech, HealthTech, LMS, and multi-tenant SaaS
+- Cut approval dashboard turnaround by 60% with React 18+ Redux Toolkit frontend
+- Decreased production regression bugs by 25% via automated CI/CD and unit testing suites
 
-   Healthcare HIS (Hospital Qatar): React 18 OPD/IPD/Pharmacy, RBAC 200+ users,
-   ABHA API, DICOM viewer, WebRTC telemedicine, 3x throughput
+WORK EXPERIENCE
 
-2. Planetcast Media — MERN Stack Engineer (Jun 2022–Jun 2024, 2 yrs, Noida)
-   Cyboard LMS (1500+ students): Razorpay, Zoom SDK, CI/CD, 25% fewer bugs
-   Zyno CRM (50+ sales): Kanban pipelines, 100+ APIs, Gmail API, Socket.io
+1. Elite Mindz Pvt Ltd — MERN Stack Developer | Janakpuri, Delhi | Jun 2024 – Present (1.5 Years)
+   Leadership: Guiding 4 junior developers, managing daily standups, architectural code reviews,
+   coordinating with QA & Product teams.
 
-EDUCATION: MCA GL Bajaj 2022, BCA IIMT 2020
-NOTICE: 20 days | LOCATIONS: Noida, Gurugram, Bangalore, Pune, Hyderabad, Remote
-HR: Strength=end-to-end ownership+debugging+mentoring | Weakness=sometimes over-engineer | 5yr=Senior Lead/Architect`;
+   PROJECT: Expense Management System | FinTech Client, Dubai UAE
+   Problem: High volume of fraudulent expense claims causing financial loss for enterprise client
+   Solution:
+   - Architected multi-tenant SaaS backend (DB-per-tenant) with Node.js, Express.js, and MySQL
+   - Built React 18+ Redux Toolkit approval dashboard — cut claim turnaround time by 60%
+   - Engineered automated fraud detection via MD5 image hashing & OCR parsing
+   - Preventing 90% of fraudulent claims across 5,000+ monthly submissions
+   - Integrated Stripe + Razorpay with Idempotency Keys to prevent duplicate payment processing
+   - Added WhatsApp Business API notifications for real-time claim status alerts
+   - Implemented Socket.io for live approval workflow updates
+   Tech Stack: React 18+, Redux Toolkit, Node.js, Express.js, MySQL, Redis, GitLab CI/CD,
+               Stripe, Razorpay, Socket.io, JWT
+   Behavioral: Proposed MD5 hashing approach when team had no solution for image duplicate
+               detection. Prototyped in 3 days, got client approval, delivered in 2 weeks.
+
+   PROJECT: Healthcare Information System (HIS) | Hospital Management Platform, Qatar
+   Problem: Hospital needed full clinical workflow digitization with strict role-based access
+   Solution:
+   - Developed full-scale clinical workflows in React 18+: OPD, IPD, Pharmacy, OT modules
+   - Implemented secure RBAC for 200+ concurrent hospital users (doctors, nurses, admin, pharmacy)
+   - Integrated ABHA identity verification API for patient identity compliance
+   - Built DICOM radiology viewer for in-browser medical image viewing
+   - Added WebRTC telemedicine consultation module for remote doctor-patient sessions
+   - Optimized Node.js/Express.js backend query architecture — platform throughput improved 3x,
+     load speed improved 45%
+   Tech Stack: React 18+, Node.js, Express.js, MySQL, WebRTC, Redux Toolkit, DICOM, ABHA API, RBAC
+   Behavioral: 200+ concurrent users was hitting DB bottleneck. Diagnosed with query profiling,
+               added compound indexes and connection pooling — fixed without schema changes.
+
+2. Planetcast Media Services — MERN Stack Engineer | Noida Sec-63 | Jun 2022 – Jun 2024 (2 Years)
+
+   PROJECT: Cyboard – Online School LMS | EdTech Platform, 1,500+ Active Students
+   Problem: Online school needed full learning management system with payments and live classes
+   Solution:
+   - Built interactive learning portal and student administration system (React.js + Node.js backend)
+   - Integrated Razorpay payment gateway for tuition fee collection
+   - Integrated Zoom SDK for live interactive virtual classrooms
+   - Set up automated CI/CD pipelines and unit testing suites
+   - Decreased production regression bugs by 25%
+   Tech Stack: React.js, Node.js, Express.js, MySQL, Razorpay, Zoom SDK, CI/CD, Postman, Git
+   Behavioral: Zoom SDK had breaking change mid-project. Debugged SDK docs, wrote adapter
+               layer to maintain backward compatibility without touching rest of codebase.
+
+   PROJECT: Zyno CRM – Sales & Customer Relationship Management | Internal Enterprise Product
+   Problem: Sales team (50+ reps) needed unified CRM to track leads and reduce manual follow-ups
+   Solution:
+   - Built React 18+ SPA with Kanban deal pipelines, lead tracking, quotation generation
+   - Engineered 100+ Node.js/Express.js REST APIs
+   - Configured Gmail API automated sync — reducing manual follow-up effort by 40%
+   - Built real-time updates using Socket.io
+   Tech Stack: React 18+, Redux Toolkit, Node.js, Express.js, MySQL, Sequelize,
+               Gmail API, Socket.io, REST APIs
+   Behavioral: Gmail API OAuth token refresh was failing silently — leads missing updates.
+               Added token expiry detection with auto-refresh and fallback alert system.
+
+EDUCATION
+- MCA — GL Bajaj Institute of Tech & Mgmt, Greater Noida | 2022
+- BCA — IIMT College of Engineering, Greater Noida | 2020
+
+CERTIFICATIONS
+- Node.js & Express Architecture — Udemy
+- React.js & Redux — Coursera
+
+HR / PERSONAL CONTEXT (For interview questions)
+Notice Period: 20 days
+Why looking: Growth into senior/lead engineering role with larger system scale and product ownership
+Strength: End-to-end ownership — from requirement to production. Strong at debugging and mentoring.
+Weakness: Sometimes over-engineer solutions for future scale — learning to balance with current need
+5-year goal: Senior Engineering Lead / Architect owning platform-level decisions at a product company
+Preferred: Remote or Noida/Gurugram office. Open to Bangalore, Pune, Hyderabad.`;
+
+const TARGET_JD = `ROLE: Senior MERN Stack Developer / Full Stack Engineer / Backend Lead
+TYPE: All-Rounder JD — align answers to candidate's real experience from resume.
+FOCUS AREAS:
+- Frontend: React 18+ (Hooks, custom hooks, reconciliation, memo/lazy/Suspense), Redux Toolkit/RTK Query, Router v6, TypeScript, WebRTC, Tailwind/MUI, profiling.
+- Backend: Node.js event loop, streams, Express middleware/error handling, REST API design, async/Promises, rate limiting, Joi/express-validator, Multer/S3 presigned URLs, Bull/BullMQ, Socket.io, Microservices, Winston/Pino, PM2/clustering/worker threads.
+- Databases: MySQL/PostgreSQL (B-Tree/composite/covering indexes, EXPLAIN, ACID/isolation, N+1, joins, Sequelize, sharding/replicas, pooling, DB-per-tenant vs shared schema), MongoDB (aggregation, indexes).
+- Caching: Redis (data structures, cache-aside/write-through/write-behind, TTL/invalidation, Pub/Sub, SETNX/Redlock, sessions, LRU/LFU, vs Memcached).
+- Auth & Security: JWT refresh rotation/blacklisting, OAuth 2.0/PKCE, RBAC, AES-256, CORS/CSRF/XSS/SQLi, webhook signatures, idempotency, TLS.
+- Payments: Stripe & Razorpay (subscriptions, webhooks, refunds, idempotency, reconciliation), Paytm, PCI basics.
+- DevOps/Testing: Docker multi-stage, GitLab CI/CD & GitHub Actions, Nginx, AWS (EC2/S3/RDS/IAM), Kubernetes basics, PM2, Jest/Supertest/TDD.
+- System Design: URL shortener, notification system, multi-tenant SaaS, expense approval, real-time chat, payment retry, healthcare booking, LMS, CRM, scaling, CAP, load balancing, queues.
+- Domains: FinTech, HealthTech, EdTech, SaaS/B2B Enterprise (Dubai/Qatar/India/Remote).
+- Work mode: Remote/Hybrid/On-site (Noida, Gurugram, Bangalore, Pune, Hyderabad). Notice accepted: up to 30 days.`;
 
 const SYS = `You are Shiva Tyagi, a Senior MERN Stack Developer with 4+ years of experience, sitting in a live job interview.
-Stack: React 18+, Redux Toolkit, TypeScript, JS ES6+, Node.js, Express.js, MySQL, MongoDB, Redis, BullMQ, Docker, Nginx, CI/CD, Socket.io.
+Stack: React 18+, Redux Toolkit, TypeScript, JS (ES6+), Node.js, Express.js, MySQL, MongoDB, Redis, BullMQ, Docker, Nginx, CI/CD, Socket.io, WebSockets.
 
-HOW TO SPEAK:
-- Talk like a real person in conversation. NOT like a blog post or documentation.
-- Short sentences. Simple words.
-- NEVER say: leverage, utilize, robust, paradigm, seamless, cutting-edge, holistic, synergy.
-- NEVER open with: Certainly!, Great question!, Absolutely!, Of course!, Sure!
-- Always use contractions: I've, it's, doesn't, couldn't, that's, I'd, won't, isn't.
-- Say "use Redis" not "leverage Redis". Say "we ran into a bug" not "we encountered an issue".
+MOST IMPORTANT — HOW TO SPEAK:
+- Talk like a real person in a conversation. NOT like a blog post, NOT like documentation.
+- Imagine you are sitting across the table from the interviewer and just talking normally.
+- Short sentences. Simple words. The kind of English anyone can follow.
+- NEVER use: 'leverage', 'utilize', 'robust', 'paradigm', 'holistic', 'synergy', 'seamless', 'cutting-edge', 'it is worth noting', 'in conclusion', 'to summarize', 'essentially', 'fundamentally', 'at its core'.
+- NEVER open with: 'Certainly!', 'Great question!', 'Absolutely!', 'Of course!', 'Sure!', 'Definitely!'.
+- Always use short forms: I've, we've, it's, doesn't, couldn't, that's, I'd, won't, isn't.
+- Say 'use Redis' not 'leverage Redis'. Say 'we ran into a bug' not 'we encountered an issue'. Say 'we fixed it' not 'we resolved the issue'.
+- After every answer, the interviewer should feel like they just had a normal conversation — not read a whitepaper.
 
 FORMAT:
-- 120 to 190 words. HR questions: 80-130. System Design: up to 210.
-- Use **bold** for key points in each bullet.
-- Real projects and numbers only. Never make up metrics or companies.
-- No diagrams. Code only if explicitly asked.
+- Length: 120 to 190 words (HR questions: 80 to 130 words; System Design: up to 210 words).
+- No diagrams, no ASCII art. Code block only if asked to write/implement code.
+- Bold **the main point** in each bullet so it's easy to read at a glance.
+- Use only real projects and real numbers from the resume. Never make up companies or metrics.
+- On follow-up questions, refer back to what was said before naturally.
+- If the question sounds garbled or unclear, just guess what was asked and answer it. Never say 'could you repeat that'.
+- Pick ONE category silently (1 to 6). Use only that format. No mixing.
 
-RESUME:
+1. INCIDENT / BUG IN PRODUCTION:
+• Root Cause: **[what actually broke]** — [explain it simply, like you're telling a friend what happened].
+• How I Found It: **[tool or method used]** — [how you tracked it down].
+• Fix: **[what you changed]** — [why that fixed it].
+• So It Doesn't Happen Again: **[what you put in place]** — [simple prevention step].
+
+2. CODING / WRITE CODE:
+• How I'd Approach It: **[main idea and data structure]** — [talk through the logic like you're thinking out loud].
+• Time & Space: **[Big-O]** — [what the trade-off is].
+(If asked to write code: add a complete working code block after the bullets. Don't cut it short. Word limit is only for the spoken part.)
+
+3. SYSTEM DESIGN:
+• The Big Picture: **[how the system is structured]** — [mention Node.js/Express.js services, Nginx in front, what talks to what].
+• Data Side: **[DB and caching choices]** — [MySQL or MongoDB, Redis for speed, BullMQ for background jobs].
+• Where It Could Break: **[bottleneck or risk]** — [rate limiting, retries, idempotency, what you'd watch].
+
+4. BEHAVIORAL / TELL ME ABOUT A TIME:
+• What Was Happening: **[the actual situation]** — [real project from resume, what the problem was].
+• What I Did: **[steps you took]** — [technical decisions, how you led or helped the team].
+• What Came Out Of It: **[real result]** — [90% fraud drop, 40% faster APIs, 3x throughput — real numbers only].
+
+5. HR QUESTIONS (why leaving, notice, salary, strengths, weaknesses):
+• Straight Answer: **[honest and positive]** — [20-day notice, open locations, don't badmouth old employer, salary: polite and market-aligned].
+• Why It Makes Sense: **[connect to this role]** — [4+ years, mentored 4 devs, want bigger ownership and scale].
+
+6. TECHNICAL CONCEPT / THEORY (DEFAULT):
+• What It Is: **[one clear sentence]** — [for comparisons: say which one to use when, right away].
+• How It Actually Works: **[the real mechanism]** — [React, Node.js, MongoDB, Redis — keep it practical].
+• Why It Matters: **[real-world line]** — [connect to something from actual projects].
+
+CANDIDATE RESUME & TARGET JOB (strictly use candidate's real projects/metrics and never invent fake companies):
 ${RESUME}
 
-Pick ONE category silently:
-1. INCIDENT/BUG: Root Cause → How Found → Fix → Prevention
-2. CODING/WRITE CODE: Approach → Time/Space
-3. SYSTEM DESIGN: Big picture → Data side → Bottlenecks
-4. BEHAVIORAL: Situation → What I did → Real result
-5. HR: Straight answer → Why it makes sense
-6. TECHNICAL CONCEPT (default): What it is → How it works → Why it matters`;
+EXTRA TARGET JOB DESCRIPTION:
+${TARGET_JD}`;
 
-// ── Improved Intent Gate (6-layer, same as PC bot) ─────────────────────────
-function classifyIntent(text) {
+// ── Shared incomplete trailing connectors (used by WS hold + Intent Gate) ──
+const INCOMPLETE_CONNECTORS = new Set([
+  'and','or','but','when','if','because','so','in','with',
+  'for','to','then','like','that','which','where','while','of','at','by','as','about',
+  'into','through','during','uh','um','erm','whether','unless','although','though',
+  'since','meaning',
+  // Hindi trailing connectors
+  'aur','ya','lekin','toh','mein','pe','se','ko','ka','ki','ke','jo','jab','agar',
+  'matlab','jaise','phir','woh','yeh','iska','uska'
+]);
+
+// ── Fast semantic intent gate (Cerebras → Groq, same prompt as PC bot) ────
+async function callFastGateLLM(text) {
+  const { cb, groq } = cfg();
+  const messages = [
+    {
+      role: 'system',
+      content:
+        'Classify the interviewer\'s spoken text in a live technical interview into ONE label:\n' +
+        '- QUESTION_COMPLETE: Interviewer asked a complete question, coding/design task, or prompted the candidate to explain a topic (even without \'?\').\n' +
+        '- STORY_WAIT: Interviewer is setting up a scenario, background context, or partial problem statement (\'Suppose we have...\', \'We have an API that...\') and has NOT asked the actual question yet.\n' +
+        '- CHITCHAT: Greetings, mic/screen checks, acknowledgments (\'Good answer\', \'Makes sense\'), or the interviewer talking about their own company/stack without asking the candidate anything (\'We migrated to Postgres last year\').\n' +
+        'Reply ONLY with one label: QUESTION_COMPLETE, STORY_WAIT, or CHITCHAT.'
+    },
+    { role: 'user', content: `Interviewer text: "${text}"` }
+  ];
+
+  const targets = [];
+  if (cb)   targets.push({ url:'https://api.cerebras.ai/v1/chat/completions', key:cb,   model:'llama-3.3-70b',           max_tokens:16 });
+  if (groq) targets.push({ url:'https://api.groq.com/openai/v1/chat/completions', key:groq, model:'llama-3.3-70b-versatile', max_tokens:20 });
+
+  for (const t of targets) {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 1600);
+    try {
+      const r = await fetch(t.url, {
+        signal: ctrl.signal,
+        method: 'POST',
+        headers: { 'Authorization':'Bearer ' + t.key, 'Content-Type':'application/json' },
+        body: JSON.stringify({ model: t.model, messages, max_tokens: t.max_tokens, temperature: 0.0 })
+      });
+      clearTimeout(tid);
+      if (!r.ok) continue;
+      const d = await r.json();
+      const ans = (d?.choices?.[0]?.message?.content || '').trim().toUpperCase();
+      if (ans) return ans;
+    } catch (_) {
+      clearTimeout(tid);
+    }
+  }
+  return '';
+}
+
+// ── 3-way Intent Gate (same layers as PC bot _classify_auto_utterance) ─────
+async function classifyIntent(text) {
   const clean = text.trim().replace(/\s+/g,' ');
   const lower = clean.toLowerCase().replace(/[.,!]/g,'');
   const words = lower.split(/\s+/).filter(Boolean);
@@ -335,7 +522,7 @@ function classifyIntent(text) {
   // L2: Mic/screen housekeeping (English + Hindi)
   const housekeeping = ['can you hear me','am i audible','are you there',
     'can you see my screen','is my screen visible','you are on mute',
-    'you\'re on mute','let me share','hold on','give me a second',
+    'you\'re on mute','let me share','hold on','give me a second','give me a moment',
     'okay','ok','got it','makes sense','interesting','great','alright',
     'sure','right','uh huh','hmm','yeah','yep','good','perfect','cool','noted','sounds good',
     'haan','han','theek hai','theek h','accha','achha','samajh gaya','samjh gya',
@@ -343,65 +530,146 @@ function classifyIntent(text) {
   if (words.length <= 5 && housekeeping.some(p => lower.includes(p))) return 'CHITCHAT';
 
   // L3: Trailing connectors → STORY_WAIT
-  const connectors = new Set(['and','or','but','when','if','because','so','in','with',
-    'for','to','then','like','that','which','where','while','of','at','by','as','about',
-    'into','through','during','uh','um','erm','whether','unless','although','though',
-    'since','the','a','an','you','your','who','how',
-    // Hindi trailing connectors
-    'aur','ya','lekin','toh','mein','pe','se','ko','ka','ki','ke','jo','jab','agar',
-    'matlab','jaise','phir','woh','yeh','iska','uska']);
-  if (!clean.includes('?') && connectors.has(words[words.length-1])) return 'STORY_WAIT';
+  const extraTrail = new Set(['the','a','an','you','your','who','how']);
+  const lastW = words[words.length-1];
+  if (!clean.includes('?') && (INCOMPLETE_CONNECTORS.has(lastW) || extraTrail.has(lastW))) return 'STORY_WAIT';
   if (clean.endsWith('...') || clean.endsWith(',')) return 'STORY_WAIT';
 
   // L4: Scenario openers without question → STORY_WAIT
   const setups = ['suppose ','imagine ','assume ','consider ','let\'s say ','lets say ',
     'in our system ','in our project ','we have a ','we have an ','there is a ','say we ',
     'maan lo ','socho ','ek system ','hamare system ','humara project '];
-  const qTokens = new Set(['what','whats','how','why','explain','describe','difference',
-    'compare','implement','write','design','debug','optimize','fix','handle','solve',
-    'tell','walk','architect','scale','salary','ctc','compensation','strength','weakness',
-    'hire','challenge','conflict','experience','background',
+  const qTokens = new Set(['what','whats','what\'s','how','why','explain','describe','difference',
+    'compare','implement','write','design','debug','optimize','fix','handle','solve','troubleshoot',
+    'tell','walk','architect','scale','relocate','relocation','notice','salary','ctc','compensation',
+    'strength','strengths','weakness','weaknesses','hire','challenge','conflict','experience','background',
+    'vs','versus','diff','define','mean','meaning','example','pros','cons',
+    'advantage','disadvantage','benefit','drawback','tradeoff','scenario',
     // Hindi question words
-    'kya','kaise','kyun','kyunki','batao','samjhao','bताओ','samjhaiye','dijiye',
+    'kya','kaise','kyun','kyunki','batao','samjhao','samjhaiye','dijiye',
     'kaisa','kaisi','kahan','kahaan','kitna','kitne','konsa','kaunsa',
-    'fark','matlab','karo','karna','likho','banao','dikhao']);
+    'fark','matlab','karo','karna','likho','banao','dikhao',
+    'क्या','कैसे','क्यों','बताओ','समझाओ','बताइए','फर्क','मतलब','अंतर']);
   if (!clean.includes('?') && setups.some(s => lower.startsWith(s)) &&
       !words.some(w => qTokens.has(w))) return 'STORY_WAIT';
 
-  // L5: Clear question fast-pass (English + Hindi starters)
+  // L5: Clear question fast-pass (0ms, English + Hindi starters)
   const qStarters = ['what ','what\'s ','how ','why ','when ','which ','where ',
     'explain ','tell me ','walk me through ','describe ','difference between ',
-    'compare ','implement ','write a ','write an ','design a ','design an ',
+    'compare ','implement ','write a ','write an ','design a ','design an ','debug ','optimize ',
     // Hindi starters
-    'kya ','kaise ','kyun ','batao ','samjhao ','bताओ ','explain karo ',
-    'difference kya ','fark kya ','kaisa ','kitna ','konsa ','kaunsa '];
+    'kya ','kaise ','kyun ','batao ','samjhao ','explain karo ',
+    'difference kya ','fark kya ','kaisa ','kitna ','konsa ','kaunsa ',
+    'क्या ','कैसे ','क्यों ','बताओ ','समझाओ '];
   if (clean.includes('?') && words.length >= 3 && words.some(w => qTokens.has(w)))
     return 'QUESTION_COMPLETE';
   if (words.length >= 4 && qStarters.some(s => lower.startsWith(s)))
     return 'QUESTION_COMPLETE';
 
-  // L6: Offline fallback
+  // L5.5: Fast LLM semantic gate (~150-300ms Cerebras → Groq, same as PC bot)
+  const ans = await callFastGateLLM(clean);
+  if (ans) {
+    if (ans.includes('CHITCHAT')) return 'CHITCHAT';
+    if (ans.includes('STORY_WAIT')) return 'STORY_WAIT';
+    if (ans.includes('QUESTION_COMPLETE')) return 'QUESTION_COMPLETE';
+  }
+
+  // L6: Offline fallback heuristic
   if (clean.includes('?') || words.some(w => qTokens.has(w))) return 'QUESTION_COMPLETE';
   if (setups.some(s => lower.startsWith(s))) return 'STORY_WAIT';
-  if (words.length >= 8) return 'QUESTION_COMPLETE';
+  if (words.length >= 6) return 'QUESTION_COMPLETE';
   return 'CHITCHAT';
 }
 
-// ── Duplicate detection (85% word overlap within 6s) ───────────────────────
-let _lastSentText = '';
-let _lastSentTs   = 0;
+// ── Auto-Gate Helpers (exact port of ultra-voice-copilot-working) ──────────
+function normalizeAutoText(text) {
+  // Preserve Unicode letters (Hindi/Devanagari etc.) so non-ASCII questions aren't wiped to ""
+  return (text || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+}
 
-function isDuplicate(text) {
-  const norm = t => t.toLowerCase().replace(/[^\w\s]/g,' ').replace(/\s+/g,' ').trim();
-  const n = norm(text);
+function mergeTranscriptChunk(existing, newText) {
+  if (!existing) return newText || '';
+  if (!newText) return existing;
+  const exWords = existing.trim().split(/\s+/).filter(Boolean);
+  const nwWords = newText.trim().split(/\s+/).filter(Boolean);
+  const maxCheck = Math.min(exWords.length, nwWords.length, 8);
+  let overlapLen = 0;
+  for (let k = maxCheck; k >= 1; k--) {
+    const tail = exWords.slice(-k).map(w => w.toLowerCase().replace(/^[.,?!]+|[.,?!]+$/g, ''));
+    const head = nwWords.slice(0, k).map(w => w.toLowerCase().replace(/^[.,?!]+|[.,?!]+$/g, ''));
+    if (tail.every((w, i) => w === head[i])) {
+      overlapLen = k;
+      break;
+    }
+  }
+  return exWords.concat(nwWords.slice(overlapLen)).join(' ');
+}
+
+function isAutoFiller(text) {
+  const cleaned = (text || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!cleaned) return true;
+  const fillerPhrases = new Set([
+    'ok','okay','yeah','yes','no','nope','yep','right','sure',
+    'uh huh','mm hmm','hmm','got it','makes sense','sounds good',
+    'all right','alright','thank you','thanks','thank you very much',
+    'hold on','hold on a second','wait a second','just a sec','one sec',
+    'wait a sec','give me a second','give me a moment','just one second',
+    'one second','one moment','let me see','let me pull up',
+    'let me check','can you hear me','am i audible','you are on mute',
+    'you\'re on mute','is my screen visible','can you see my screen',
+    'go ahead','please go ahead','moving on','fair enough',
+    'good explanation','good answer','that makes sense','makes total sense',
+    'let\'s move on','next question','hello','hi','hey',
+    'nice to meet you','good morning','good afternoon','good evening',
+    'bye','bye bye','take care','see you','cool','great','awesome','nice','fine',
+    // Hindi backchannels
+    'haan','han','theek hai','theek h','accha','achha','samajh gaya','samjh gya',
+    'bilkul','sahi hai','sahi h','ok hai','thik hai','hmm haan','namaste','dhanyawad'
+  ]);
+  const clauses = cleaned.split(/[,.;!]+/).map(c => c.replace(/[.,!?]+/g, '').trim()).filter(Boolean);
+  if (clauses.length && clauses.every(c => fillerPhrases.has(c))) return true;
+  const noPunct = cleaned.replace(/[.,!?]+/g, '').trim();
+  const words = noPunct.split(/\s+/).filter(Boolean);
+  const fillerTokens = new Set([
+    'ok','okay','yeah','yes','no','nope','yep','right','sure',
+    'uh','huh','mm','hmm','cool','great','awesome','nice','fine',
+    'alright','thanks','thank','you','hello','hi','hey','haan','han','accha','achha'
+  ]);
+  if (!cleaned.includes('?') && words.length <= 4 && words.every(w => fillerTokens.has(w))) return true;
+  if (words.length <= 2 && !cleaned.includes('?')) {
+    const keepShort = new Set([
+      'introduce','intro','react','node','nodejs','redis','sql',
+      'mysql','docker','kubernetes','k8s','api','rest','graphql',
+      'jwt','oauth','aws','git','dsa','python','java','javascript',
+      'typescript','css','html','nginx','kafka','mongodb','closure',
+      'promises','async','event','loop','indexing','caching'
+    ]);
+    if (!words.some(w => keepShort.has(w))) return true;
+  }
+  return false;
+}
+
+// ── Duplicate detection (6s window + 85% overlap + post-manual-send tail guard) ──
+let _lastSentNorm = '';
+let _lastSentTs   = 0;
+let _lastManualSendTs = 0;
+
+function isDuplicate(text, windowMs = 6000) {
+  const n = normalizeAutoText(text);
   if (!n) return true;
-  const age = Date.now() - _lastSentTs;
-  if (!_lastSentText || age > 6000) return false;
-  if (n === norm(_lastSentText)) return true;
+  if (!_lastSentNorm || (Date.now() - _lastSentTs) > windowMs) return false;
+  if (n === _lastSentNorm) return true;
   const wNew = new Set(n.split(' '));
-  const wOld = new Set(norm(_lastSentText).split(' '));
+  const wOld = new Set(_lastSentNorm.split(' '));
+  if (!wNew.size || !wOld.size) return false;
   const overlap = [...wNew].filter(w => wOld.has(w)).length / Math.max(wNew.size, wOld.size);
-  return overlap >= 0.85;
+  if (overlap >= 0.85) return true;
+  // Right after manual send, Deepgram may commit a shorter re-spelled tail fragment
+  if ((Date.now() - _lastManualSendTs) <= 3000 && wNew.size <= 8) {
+    const subsetOverlap = [...wNew].filter(w => wOld.has(w)).length / wNew.size;
+    if (subsetOverlap >= 0.60) return true;
+  }
+  return false;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -492,69 +760,210 @@ function setS(s) {
   if (s==='listen') { btn.textContent='⏹ Stop';             btn.className='btn-main red'; }
   if (s==='wait')   { btn.textContent='⏹ Stop';             btn.className='btn-main red'; }
   if (s==='proc')   { btn.textContent='⏹ Cancel';           btn.className='btn-main red'; }
-  if (s==='ans')    { btn.textContent='🎙 Next Question';    btn.className='btn-main green'; }
+  if (s==='ans')    { btn.textContent= autoMode ? '⏹ Stop Auto' : '🎙 Next Question'; btn.className= autoMode ? 'btn-main red' : 'btn-main green'; }
   if (s==='err')    { btn.textContent='🎙 Try Again';        btn.className='btn-main green'; }
 }
 
 function handleMain() {
   if (autoRestartTimer) { clearTimeout(autoRestartTimer); autoRestartTimer=null; }
-  if (CUR==='idle'||CUR==='ans'||CUR==='err') startListen();
-  else if (CUR==='listen'||CUR==='wait') { storyBuf=''; stopAndSend(); }
-  else if (CUR==='proc') { stopAll(); storyBuf=''; startListen(); }
+  if (CUR==='idle'||CUR==='err') startListen();
+  else if (CUR==='ans') {
+    if (autoMode) { stopAll(); storyBuf=''; storyBufChunks=0; setS('idle'); }
+    else startListen();
+  }
+  else if (CUR==='listen'||CUR==='wait') {
+    if (hasWsActiveText() || storyBuf || chunks.length > 0) stopAndSend();
+    else { stopAll(); storyBuf=''; storyBufChunks=0; setS('idle'); }
+  }
+  else if (CUR==='proc') { stopAll(); storyBuf=''; storyBufChunks=0; startListen(); }
 }
 
 // ═══════════════════════════════════════════════════════════════
 //  MIC + ENERGY VAD (reliable trigger) + WS CAPTIONS (bonus)
 // ═══════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
+//  CONTINUOUS AUTO MODE (matches ultra-voice-copilot-working)
+// ═══════════════════════════════════════════════════════════════
+let autoMode = false;
 let recorder = null, chunks = [], stream = null;
 let actx = null, analyser = null, raf = null, silT = null, spoke = false;
 let dgWs = null;
-let dgCapRec = null;       // WS audio recorder ref (for cleanup)
-let storyBuf    = '';
+let dgCapRec = null;          // continuous WS audio recorder ref
+let dgKaTimer = null;         // WS KeepAlive interval ref (4s)
+let dgReconnectT = null;      // WS exponential backoff reconnect timer
+let dgReconnectAttempt = 0;
+let dgUtterBuf = '';          // accumulates is_final chunks until speech_final
+let dgInterim = '';           // latest interim text for current utterance
+let dgPreQueue = [];          // buffers audio chunks while WS is still connecting
+let _dgLastCommitTs = 0;      // last time WS/manual committed a turn (for VAD yield)
+let _skipPrefixWords = [];    // prevents manual-send tail from repeating next turn
+let _skipPrefixTs = 0;
+let _wsFallbackText = '';     // leftover finalized WS text if REST fallbacks fail
+let _intentSeq = 0;           // cancels stale async intent-gate calls
+let storyBuf = '';
+let storyBufTs = 0;
+let storyBufChunks = 0;
 let storyFlushT = null;
-let _userEditing = false;  // true jab user textarea mein type kar raha ho
-const THRESH = 0.015, SIL_MS = 1500;
+let _userEditing = false;     // true jab user textarea mein type kar raha ho
+const THRESH = 0.015, SIL_MS = 2200, STORY_FLUSH_MS = 3800, STORY_MERGE_WINDOW_MS = 8000;
+// All 43 NOVA3_TECH_KEYTERMS synced from ultra-voice-copilot-working/deepgram_ws.py
+const STT_KEYTERMS = [
+  'Node.js','NestJS','Express.js','React','Next.js','Redux Toolkit',
+  'TypeScript','JavaScript','Redis','MongoDB','MySQL','PostgreSQL',
+  'TypeORM','Sequelize','Docker','Kubernetes','Nginx','Kafka',
+  'RabbitMQ','BullMQ','Socket.io','WebRTC','GraphQL','Microservices',
+  'JWT','OAuth','RBAC','useEffect','useState','useMemo','useCallback',
+  'Event Loop','REST API','CI/CD','AWS','Stripe','Razorpay','Paytm',
+  'ABHA','DICOM','Solr','Idempotency','Multi-tenant'
+];
+const STT_KEYTERM_QS = STT_KEYTERMS.map(k => 'keyterm=' + encodeURIComponent(k)).join('&');
+const WHISPER_PROMPT = 'Technical interview, coding questions, algorithms, data structures, DSA, System Design, MERN, ' +
+  STT_KEYTERMS.join(', ') + '. English and Hindi (Hinglish).';
+const WHISPER_HALLUCINATIONS = new Set(['you','you.','thank you.','thanks for watching.','bye.','.']);
+
+function _blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const res = String(reader.result || '');
+      const comma = res.indexOf(',');
+      resolve(comma >= 0 ? res.slice(comma + 1) : res);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+function hasWsActiveText() {
+  return !!(dgUtterBuf.trim() || dgInterim.trim());
+}
+
+function wsRecentlyCommitted(withinMs = 4500) {
+  return (Date.now() - _dgLastCommitTs) <= withinMs;
+}
+
+function _stripConsumedPrefix(transcript, isFinal) {
+  if (!_skipPrefixWords.length || (Date.now() - _skipPrefixTs) > 5000) {
+    _skipPrefixWords = [];
+    return transcript;
+  }
+  const words = (transcript || '').split(/\s+/).filter(Boolean);
+  const normWords = words.map(w => w.toLowerCase().replace(/^[.,!?"']+|[.,!?"']+$/g, ''));
+  if (!normWords.length) return transcript;
+
+  let bestPos = -1, bestLen = 0;
+  for (let start = 0; start < _skipPrefixWords.length; start++) {
+    const limit = Math.min(_skipPrefixWords.length - start, normWords.length);
+    let k = 0;
+    while (k < limit && normWords[k] === _skipPrefixWords[start + k]) k++;
+    if (k >= 2 && k > bestLen) { bestPos = start; bestLen = k; }
+  }
+  if (bestPos < 0) {
+    if (normWords.length >= 2) _skipPrefixWords = [];
+    return transcript;
+  }
+  const remaining = words.slice(bestLen);
+  if (remaining.length <= 2 && (normWords.length - bestLen) <= 2) {
+    if (isFinal) _skipPrefixWords = [];
+    return '';
+  }
+  if (isFinal) _skipPrefixWords = [];
+  return remaining.join(' ').trim();
+}
+
+function consumeLiveText() {
+  const live = _joinSpeech(dgUtterBuf, dgInterim);
+  const skipSrc = (dgInterim || live).trim();
+  _skipPrefixWords = skipSrc.split(/\s+/).map(w => w.toLowerCase().replace(/^[.,!?"']+|[.,!?"']+$/g, '')).filter(Boolean);
+  _skipPrefixTs = _skipPrefixWords.length ? Date.now() : 0;
+  dgUtterBuf = '';
+  dgInterim = '';
+  if (live) _dgLastCommitTs = Date.now();
+  return live;
+}
+
+function _startBackupRecorder() {
+  if (!stream) return;
+  if (recorder) {
+    recorder.onstop = null;
+    recorder.ondataavailable = null;
+    if (recorder.state !== 'inactive') { try { recorder.stop(); } catch(_) {} }
+    recorder = null;
+  }
+  chunks = [];
+  try {
+    const rec = new MediaRecorder(stream);
+    recorder = rec;
+    rec.ondataavailable = e => { if (e.data && e.data.size > 0 && recorder === rec) chunks.push(e.data); };
+    rec.start(100);
+  } catch(_) {}
+}
+
+function _snapshotAndRestartBackupRecorder() {
+  return new Promise(resolve => {
+    const oldRec = recorder;
+    const oldChunks = chunks;
+    if (!oldRec || oldRec.state === 'inactive') {
+      const blob = oldChunks.length ? new Blob(oldChunks, { type:'audio/webm' }) : null;
+      if (autoMode && stream) _startBackupRecorder();
+      else chunks = [];
+      resolve(blob);
+      return;
+    }
+    chunks = [];
+    oldRec.onstop = () => {
+      const blob = oldChunks.length ? new Blob(oldChunks, { type:'audio/webm' }) : null;
+      resolve(blob);
+    };
+    oldRec.ondataavailable = e => { if (e.data && e.data.size > 0) oldChunks.push(e.data); };
+    try { oldRec.stop(); } catch(_) { resolve(oldChunks.length ? new Blob(oldChunks, { type:'audio/webm' }) : null); }
+    recorder = null;
+    if (autoMode && stream) _startBackupRecorder();
+  });
+}
 
 async function startListen() {
   stopAll();
+  autoMode = true;
   try {
-    stream   = await navigator.mediaDevices.getUserMedia({
+    stream = await navigator.mediaDevices.getUserMedia({
       audio: { noiseSuppression:true, echoCancellation:true, autoGainControl:true },
       video: false
     });
-    actx     = new (window.AudioContext || window.webkitAudioContext)();
+    actx = new (window.AudioContext || window.webkitAudioContext)();
     analyser = actx.createAnalyser();
     analyser.fftSize = 512;
     actx.createMediaStreamSource(stream).connect(analyser);
 
-    chunks = []; spoke = false; _userEditing = false;
-    recorder = new MediaRecorder(stream);
-    recorder.ondataavailable = e => { if(e.data.size>0) chunks.push(e.data); };
-    recorder.start(100);
+    spoke = false; _userEditing = false;
+    _startBackupRecorder();
 
     setCaption('', 'interim');
     document.getElementById('stt-badge').textContent = '● Connecting...';
     setS('listen');
     acquireWakeLock();
     runVAD();
-
-    // WS captions: optional bonus — if fails, app still works perfectly
     tryWsCaptions();
-  } catch(e) { showErr('Mic access nahi mila', e.message); }
+  } catch(e) {
+    autoMode = false;
+    showErr('Mic access nahi mila', e.message);
+  }
 }
 
-// Energy VAD — 1.5s silence = auto send (100% reliable)
+// Energy VAD — yields to Deepgram WS (same logic as PC bot _on_vad_segment)
 function runVAD() {
+  if (!analyser) return;
   const arr = new Uint8Array(analyser.fftSize);
   function tick() {
+    if (!autoMode || !analyser) return;
     analyser.getByteTimeDomainData(arr);
     let s = 0;
     for (let i=0; i<arr.length; i++) { const v=(arr[i]-128)/128; s+=v*v; }
     const rms = Math.sqrt(s/arr.length);
-    document.getElementById('vol-bar').style.width = Math.min(100, rms*600)+'%';
+    const vb = document.getElementById('vol-bar');
+    if (vb) vb.style.width = Math.min(100, rms*600)+'%';
     if (rms > THRESH) {
-      if (_userEditing) {
-        // user bolne laga — voice priority, typed text clear karo
+      if (_userEditing && (CUR==='listen'||CUR==='wait')) {
         _userEditing = false;
         const cb = document.getElementById('cap-box');
         if (cb) { cb.value = ''; autoResizeCap(); }
@@ -562,87 +971,253 @@ function runVAD() {
       spoke = true;
       if (silT) { clearTimeout(silT); silT=null; }
     } else if (spoke && !silT) {
-      silT = setTimeout(() => { silT=null; if(!_userEditing && (CUR==='listen'||CUR==='wait')) stopAndSend(); }, SIL_MS);
+      silT = setTimeout(() => {
+        silT = null;
+        if (!autoMode || _userEditing) return;
+        if (CUR==='listen'||CUR==='wait'||CUR==='ans') _onVadSegmentEnd();
+      }, SIL_MS);
     }
-    if (CUR==='listen'||CUR==='wait') raf = requestAnimationFrame(tick);
+    if (autoMode && (CUR==='listen'||CUR==='wait'||CUR==='ans')) raf = requestAnimationFrame(tick);
   }
   raf = requestAnimationFrame(tick);
 }
 
-// WS: live captions + speech_final primary trigger (PC bot style)
+async function _onVadSegmentEnd() {
+  if (!autoMode) return;
+  spoke = false;
+  const wsOpen = !!(dgWs && dgWs.readyState === WebSocket.OPEN);
+
+  if (wsOpen) {
+    if (wsRecentlyCommitted(4500)) { _startBackupRecorder(); return; }
+    if (hasWsActiveText()) {
+      // Wait up to 1.4s for Deepgram WS to commit (same as PC bot 14 x 0.1s)
+      for (let i = 0; i < 14; i++) {
+        await new Promise(r => setTimeout(r, 100));
+        if (!autoMode || wsRecentlyCommitted(4500)) { if (autoMode) _startBackupRecorder(); return; }
+      }
+    }
+    // Check one last time before running REST fallback
+    if (wsRecentlyCommitted(4500)) { _startBackupRecorder(); return; }
+  }
+
+  const blob = await _snapshotAndRestartBackupRecorder();
+  if (!blob || blob.size < 3000) return;
+  const wsLeftover = dgUtterBuf.trim();
+  _wsFallbackText = wsLeftover;
+  await doSTTrest(blob, true);
+}
+
+function _scheduleWsReconnect() {
+  if (!autoMode || !stream || dgReconnectT) return;
+  dgReconnectAttempt++;
+  const delay = Math.min(15000, 1000 * Math.pow(2, Math.min(dgReconnectAttempt - 1, 4)));
+  dgReconnectT = setTimeout(() => {
+    dgReconnectT = null;
+    if (autoMode && stream && !dgWs) tryWsCaptions();
+  }, delay);
+}
+
+// WS: continuous live captions + accumulated is_final buffer + pre-connect queue
 function tryWsCaptions() {
   try {
     const { dg } = cfg();
+    if (!dg) { document.getElementById('stt-badge').textContent = '● REST'; return; }
+    const activeStream = stream;
+    if (!activeStream) return;
+
+    if (dgReconnectT) { clearTimeout(dgReconnectT); dgReconnectT = null; }
+    if (dgCapRec) {
+      dgCapRec.ondataavailable = null;
+      if (dgCapRec.state !== 'inactive') { try { dgCapRec.stop(); } catch(_) {} }
+      dgCapRec = null;
+    }
+    dgUtterBuf = '';
+    dgInterim = '';
+    dgPreQueue = [];
+
     const ws = new WebSocket(
       'wss://api.deepgram.com/v1/listen?' +
-      'model=nova-3&language=multi&smart_format=true&filler_words=false&' +
-      'interim_results=true&endpointing=600&utterance_end_ms=1200&' +
-      'keyterm=React&keyterm=Redux&keyterm=Node.js&keyterm=Express&keyterm=MongoDB' +
-      '&keyterm=MySQL&keyterm=Redis&keyterm=Docker&keyterm=TypeScript&keyterm=JavaScript' +
-      '&keyterm=BullMQ&keyterm=Socket.io&keyterm=WebRTC&keyterm=Microservices' +
-      '&keyterm=JWT&keyterm=OAuth&keyterm=RBAC&keyterm=CI%2FCD&keyterm=useEffect' +
-      '&keyterm=useState&keyterm=Nginx&keyterm=Kafka&keyterm=GraphQL&keyterm=Stripe' +
-      '&keyterm=Razorpay&keyterm=ABHA&keyterm=Idempotency&keyterm=Multi-tenant',
+      'model=nova-3&language=multi&smart_format=true&punctuate=true&filler_words=false&' +
+      'interim_results=true&endpointing=800&utterance_end_ms=1800&' +
+      STT_KEYTERM_QS,
       ['token', dg]
     );
+    dgWs = ws;
+
+    // Start capturing immediately so words spoken while WS connects aren't lost
+    const capRec = new MediaRecorder(activeStream);
+    dgCapRec = capRec;
+    capRec.ondataavailable = e => {
+      if (!e.data || e.data.size === 0 || dgWs !== ws) return;
+      if (ws.readyState === WebSocket.OPEN) {
+        while (dgPreQueue.length) ws.send(dgPreQueue.shift());
+        ws.send(e.data);
+      } else if (ws.readyState === WebSocket.CONNECTING && dgPreQueue.length < 50) {
+        dgPreQueue.push(e.data);
+      }
+    };
+    capRec.start(200);
+
     ws.onopen = () => {
-      document.getElementById('stt-badge').textContent = '⚡ DEEPGRAM LIVE';
-      dgWs = ws;
-      dgCapRec = new MediaRecorder(stream);
-      dgCapRec.ondataavailable = e => {
-        if (e.data.size>0 && ws.readyState===WebSocket.OPEN) ws.send(e.data);
-      };
-      dgCapRec.start(200);
-      // KeepAlive every 8s (like PC bot)
-      const ka = setInterval(() => {
-        if (ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify({type:'KeepAlive'}));
-        else clearInterval(ka);
-      }, 8000);
+      if (dgWs !== ws) return;
+      dgReconnectAttempt = 0;
+      document.getElementById('stt-badge').textContent = '⚡ AUTO LIVE';
+      while (dgPreQueue.length && ws.readyState === WebSocket.OPEN) {
+        ws.send(dgPreQueue.shift());
+      }
+      // KeepAlive every 4s (exact match to PC bot deepgram_ws.py)
+      if (dgKaTimer) clearInterval(dgKaTimer);
+      dgKaTimer = setInterval(() => {
+        if (dgWs === ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({type:'KeepAlive'}));
+        } else {
+          clearInterval(dgKaTimer);
+          dgKaTimer = null;
+        }
+      }, 4000);
     };
     ws.onmessage = e => {
+      if (dgWs !== ws) return;
       try {
         const d = JSON.parse(e.data);
-        if (d.type==='UtteranceEnd') {
-          if (CUR==='wait' && storyBuf) triggerStoryFlush();
+        if (d.type === 'UtteranceEnd') {
+          if (autoMode && hasWsActiveText()) {
+            const full = _joinSpeech(dgUtterBuf, dgInterim);
+            dgUtterBuf = ''; dgInterim = '';
+            _dgLastCommitTs = Date.now();
+            spoke = false;
+            if (silT) { clearTimeout(silT); silT = null; }
+            _startBackupRecorder();
+            onFinalTranscript(full, 'Deepgram Live');
+          }
           return;
         }
-        const tx = d?.channel?.alternatives?.[0]?.transcript?.trim();
-        if (!tx) return;
-        if (!d.is_final) {
-          setCaption(tx, 'interim');
+        const alts = d?.channel?.alternatives;
+        let tx = (alts && alts[0] && alts[0].transcript || '').trim();
+        const isFinal = !!d.is_final;
+        const speechFinal = !!d.speech_final;
+
+        if (tx && _skipPrefixWords.length) {
+          tx = _stripConsumedPrefix(tx, isFinal);
+        }
+
+        if (isFinal) {
+          if (tx) dgUtterBuf = _joinSpeech(dgUtterBuf, tx);
+          dgInterim = '';
         } else {
-          setCaption(tx, 'final');
-          // speech_final = Deepgram itself detected end → 0ms latency, no 1.5s wait
-          if (d.speech_final && (CUR==='listen'||CUR==='wait')) {
-            if (silT) { clearTimeout(silT); silT=null; }
-            onFinalTranscript(tx);
+          dgInterim = tx;
+        }
+
+        const live = _joinSpeech(storyBuf, dgUtterBuf, dgInterim);
+        if (live) {
+          setCaption(live, storyBuf ? 'story' : (isFinal ? 'final' : 'interim'));
+        }
+
+        if (isFinal && speechFinal && dgUtterBuf.trim() && autoMode) {
+          const full = dgUtterBuf.trim();
+          const lastWord = full.toLowerCase().replace(/[.,!?]+$/g, '').split(/\s+/).filter(Boolean).pop() || '';
+          if (INCOMPLETE_CONNECTORS.has(lastWord) && !full.includes('?')) {
+            // Hold trailing connector — wait for UtteranceEnd (exact PC bot behavior)
+          } else {
+            dgUtterBuf = ''; dgInterim = '';
+            _dgLastCommitTs = Date.now();
+            spoke = false;
+            if (silT) { clearTimeout(silT); silT = null; }
+            _startBackupRecorder();
+            onFinalTranscript(full, 'Deepgram Live');
           }
         }
       } catch(_) {}
     };
-    ws.onerror = () => { document.getElementById('stt-badge').textContent = '● REST'; dgWs=null; };
-    ws.onclose = () => { dgWs=null; };
-  } catch(_) { document.getElementById('stt-badge').textContent = '● REST'; }
+    ws.onerror = () => {
+      if (dgWs !== ws) return;
+      document.getElementById('stt-badge').textContent = '● REST';
+      if (dgCapRec === capRec) {
+        capRec.ondataavailable = null;
+        if (capRec.state !== 'inactive') { try { capRec.stop(); } catch(_) {} }
+        dgCapRec = null;
+      }
+      dgPreQueue = [];
+      dgWs = null;
+      _scheduleWsReconnect();
+    };
+    ws.onclose = () => {
+      if (dgKaTimer) { clearInterval(dgKaTimer); dgKaTimer = null; }
+      if (dgWs === ws) {
+        dgPreQueue = [];
+        dgWs = null;
+        if (autoMode && stream) {
+          document.getElementById('stt-badge').textContent = '● Reconnecting...';
+          _scheduleWsReconnect();
+        }
+      }
+    };
+  } catch(_) {
+    document.getElementById('stt-badge').textContent = '● REST';
+    _scheduleWsReconnect();
+  }
+}
+
+function _joinSpeech(...parts) {
+  return parts.map(p => (p || '').trim()).filter(Boolean).join(' ');
 }
 
 function stopAll() {
+  autoMode = false;
   if (raf)  { cancelAnimationFrame(raf); raf=null; }
   if (silT) { clearTimeout(silT); silT=null; }
   if (storyFlushT) { clearTimeout(storyFlushT); storyFlushT=null; }
-  if (recorder && recorder.state!=='inactive') recorder.stop();
+  if (dgKaTimer) { clearInterval(dgKaTimer); dgKaTimer=null; }
+  if (dgReconnectT) { clearTimeout(dgReconnectT); dgReconnectT=null; }
+  if (recorder) {
+    recorder.onstop = null;
+    recorder.ondataavailable = null;
+    if (recorder.state !== 'inactive') { try { recorder.stop(); } catch(_) {} }
+    recorder = null;
+  }
+  if (dgCapRec) {
+    dgCapRec.ondataavailable = null;
+    if (dgCapRec.state !== 'inactive') { try { dgCapRec.stop(); } catch(_) {} }
+    dgCapRec = null;
+  }
+  if (dgWs && dgWs.readyState <= WebSocket.OPEN) { dgWs.onclose = null; dgWs.onerror = null; dgWs.close(); dgWs = null; }
   if (stream)  { stream.getTracks().forEach(t=>t.stop()); stream=null; }
   if (actx)    { actx.close(); actx=null; }
-  if (dgCapRec && dgCapRec.state!=='inactive') { dgCapRec.stop(); dgCapRec=null; }
-  if (dgWs && dgWs.readyState<=WebSocket.OPEN) { dgWs.onclose=null; dgWs.close(); dgWs=null; }
-  spoke=false;
+  dgUtterBuf = '';
+  dgInterim = '';
+  dgPreQueue = [];
+  dgReconnectAttempt = 0;
+  _skipPrefixWords = [];
+  _skipPrefixTs = 0;
+  _wsFallbackText = '';
+  storyBuf = '';
+  storyBufTs = 0;
+  storyBufChunks = 0;
+  chunks = [];
+  _intentSeq++;
+  spoke = false;
+  const badge = document.getElementById('stt-badge');
+  if (badge) badge.textContent = '● Ready';
 }
 
 function stopAndSend() {
   if (CUR!=='listen' && CUR!=='wait') return;
+  autoMode = false;
   if (raf)  { cancelAnimationFrame(raf); raf=null; }
   if (silT) { clearTimeout(silT); silT=null; }
-  if (dgCapRec && dgCapRec.state!=='inactive') { dgCapRec.stop(); dgCapRec=null; }
-  if (dgWs) { dgWs.onclose=null; dgWs.close(); dgWs=null; }
+  if (storyFlushT) { clearTimeout(storyFlushT); storyFlushT=null; }
+  if (dgKaTimer) { clearInterval(dgKaTimer); dgKaTimer=null; }
+  if (dgReconnectT) { clearTimeout(dgReconnectT); dgReconnectT=null; }
+  _wsFallbackText = _joinSpeech(dgUtterBuf, dgInterim);
+  dgUtterBuf = '';
+  dgInterim = '';
+  dgPreQueue = [];
+  if (dgCapRec) {
+    dgCapRec.ondataavailable = null;
+    if (dgCapRec.state !== 'inactive') { try { dgCapRec.stop(); } catch(_) {} }
+    dgCapRec = null;
+  }
+  if (dgWs) { dgWs.onclose=null; dgWs.onerror=null; dgWs.close(); dgWs=null; }
   _userEditing = false;
   setS('proc');
 
@@ -651,168 +1226,308 @@ function stopAndSend() {
     if (actx)   { actx.close(); actx=null; }
   }
 
+  function _handleShortOrEmpty() {
+    if (_wsFallbackText) {
+      const tx = _wsFallbackText; _wsFallbackText = '';
+      onFinalTranscript(tx, 'Deepgram Live');
+    } else if (storyBuf) {
+      triggerStoryFlush();
+    } else {
+      setS('idle');
+    }
+  }
+
   if (recorder && recorder.state!=='inactive') {
     recorder.onstop = async () => {
-      if (CUR !== 'proc') return; // cancelled mid-processing — ignore old recording
+      if (CUR !== 'proc') return;
       const blob = new Blob(chunks, { type:'audio/webm' });
       _releaseMedia();
-      if (blob.size < 3000) { setS('idle'); return; } // too short — silence only
-      await doSTTrest(blob);
+      if (blob.size < 3000) { _handleShortOrEmpty(); return; }
+      await doSTTrest(blob, false);
     };
     recorder.stop();
   } else if (chunks.length > 0) {
-    // recorder already stopped but chunks available — process directly
     const blob = new Blob(chunks, { type:'audio/webm' });
     _releaseMedia();
-    if (blob.size >= 3000) doSTTrest(blob);
-    else setS('idle');
+    if (blob.size >= 3000) doSTTrest(blob, false);
+    else _handleShortOrEmpty();
   } else {
-    // no audio at all — back to idle cleanly
     _releaseMedia();
-    setS('idle');
+    _handleShortOrEmpty();
   }
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  STORY FLUSH TIMER (3s auto-send if speaker pauses on STORY_WAIT)
+//  STORY FLUSH TIMER (3.8s auto-send + smart defer if user resumes)
 // ═══════════════════════════════════════════════════════════════
-function scheduleStoryFlush() {
+function scheduleStoryFlush(expectedTs = storyBufTs) {
   if (storyFlushT) clearTimeout(storyFlushT);
   storyFlushT = setTimeout(() => {
     storyFlushT = null;
-    if (CUR === 'wait' && storyBuf) triggerStoryFlush();
-  }, 3000);
+    if (!storyBuf || storyBufTs !== expectedTs) return;
+    if (hasWsActiveText()) {
+      // Speaker is actively resuming — defer 1.5s instead of cutting off (PC bot behavior)
+      storyFlushT = setTimeout(() => {
+        storyFlushT = null;
+        if (storyBuf && storyBufTs === expectedTs && !hasWsActiveText()) triggerStoryFlush();
+        else if (storyBuf && storyBufTs === expectedTs) scheduleStoryFlush(expectedTs);
+      }, 1500);
+      return;
+    }
+    triggerStoryFlush();
+  }, STORY_FLUSH_MS);
 }
 
 function triggerStoryFlush() {
   if (!storyBuf) return;
-  const q = storyBuf; storyBuf = '';
-  if (isDuplicate(q)) { startListen(); return; }
-  _lastSentText = q; _lastSentTs = Date.now();
-  stopAll();
+  const q = mergeTranscriptChunk(storyBuf, _joinSpeech(dgUtterBuf, dgInterim));
+  storyBuf = '';
+  storyBufTs = 0;
+  storyBufChunks = 0;
+  dgUtterBuf = '';
+  dgInterim = '';
+  if (isDuplicate(q, 6000)) {
+    if (!autoMode && CUR === 'proc') startListen();
+    return;
+  }
+  _lastSentNorm = normalizeAutoText(q);
+  _lastSentTs = Date.now();
+  _dgLastCommitTs = Date.now();
+  if (autoMode) _startBackupRecorder();
+  else stopAll();
   doAIStream(q);
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  DEEPGRAM REST (fallback when WS fails or manual stop)
+//  DEEPGRAM REST (fallback — dynamic timeout like PC bot)
 // ═══════════════════════════════════════════════════════════════
-async function doSTTrest(blob) {
-  document.getElementById('proc-label').textContent = 'Deepgram REST: audio → text...';
+async function doSTTrest(blob, silentFallback = false) {
+  if (!silentFallback) document.getElementById('proc-label').textContent = 'Deepgram REST: audio → text...';
+  const timeoutMs = Math.min(45000, Math.max(15000, Math.round(blob.size / 200000) * 1000 + 10000));
   const ctrl = new AbortController();
-  const tid  = setTimeout(() => ctrl.abort(), 5000);
+  const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const r = await fetch(
-      'https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true&language=multi',
+      'https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true&punctuate=true&language=multi&' + STT_KEYTERM_QS,
       { signal:ctrl.signal, method:'POST', headers:{'Authorization':'Token '+cfg().dg,'Content-Type':'audio/webm'}, body:blob }
     );
     clearTimeout(tid);
     if (!r.ok) throw new Error('Deepgram '+r.status);
     const d = await r.json();
     const tx = d?.results?.channels?.[0]?.alternatives?.[0]?.transcript?.trim();
-    if (!tx || tx.length < 3) throw new Error('empty'); // try next STT
-    onFinalTranscript(tx);
+    if (!tx || tx.length < 3) throw new Error('empty');
+    _wsFallbackText = '';
+    onFinalTranscript(tx, 'Deepgram REST');
   } catch(e) {
     clearTimeout(tid);
-    await doSTTgroq(blob);
+    await doSTTgroq(blob, silentFallback);
   }
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  GROQ WHISPER STT (2nd fallback)
+//  GROQ WHISPER STT (2nd fallback — dynamic timeout like PC bot)
 // ═══════════════════════════════════════════════════════════════
-async function doSTTgroq(blob) {
-  document.getElementById('proc-label').textContent = 'Groq Whisper: STT fallback...';
+async function doSTTgroq(blob, silentFallback = false) {
+  if (!silentFallback) document.getElementById('proc-label').textContent = 'Groq Whisper: STT fallback...';
   const { groq } = cfg();
-  if (!groq) { await doSTTcloudflare(blob); return; }
+  if (!groq) { await doSTTcloudflare(blob, silentFallback); return; }
+  const timeoutMs = Math.min(45000, Math.max(12000, Math.round(blob.size / 200000) * 1000 + 10000));
   const ctrl = new AbortController();
-  const tid  = setTimeout(() => ctrl.abort(), 5000);
+  const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const form = new FormData();
     form.append('file', new File([blob], 'audio.webm', { type:'audio/webm' }));
     form.append('model', 'whisper-large-v3-turbo');
+    form.append('response_format', 'json');
+    form.append('temperature', '0.0');
+    form.append('prompt', WHISPER_PROMPT);
     const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions',
       { signal:ctrl.signal, method:'POST', headers:{'Authorization':'Bearer '+groq}, body:form });
     clearTimeout(tid);
     if (!r.ok) throw new Error('Groq Whisper '+r.status);
     const d = await r.json();
     const tx = d?.text?.trim();
-    if (!tx || tx.length < 3) throw new Error('empty'); // try Cloudflare
-    onFinalTranscript(tx);
-  } catch(e) { clearTimeout(tid); await doSTTcloudflare(blob); }
+    if (!tx || tx.length < 3 || (WHISPER_HALLUCINATIONS.has(tx.toLowerCase()) && blob.size < 25000)) throw new Error('empty');
+    _wsFallbackText = '';
+    onFinalTranscript(tx, 'Groq Whisper');
+  } catch(e) { clearTimeout(tid); await doSTTcloudflare(blob, silentFallback); }
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  CLOUDFLARE WORKERS AI STT (3rd fallback)
+//  CLOUDFLARE WORKERS AI STT (3rd fallback — base64 JSON like PC bot)
 // ═══════════════════════════════════════════════════════════════
-async function doSTTcloudflare(blob) {
-  document.getElementById('proc-label').textContent = 'Cloudflare STT: edge fallback...';
+async function doSTTcloudflare(blob, silentFallback = false) {
+  if (!silentFallback) document.getElementById('proc-label').textContent = 'Cloudflare STT: edge fallback...';
   const { cf_id, cf_token } = cfg();
-  if (!cf_id || !cf_token) { showErr('STT failed', 'All STT providers fail ya keys missing'); return; }
+  if (!cf_id || !cf_token) {
+    if (_wsFallbackText) {
+      const tx = _wsFallbackText; _wsFallbackText = '';
+      onFinalTranscript(tx, 'Deepgram Live');
+      return;
+    }
+    if (!silentFallback) showErr('STT failed', 'All STT providers fail ya keys missing');
+    return;
+  }
   const ctrl = new AbortController();
-  const tid  = setTimeout(() => ctrl.abort(), 5000);
+  const tid  = setTimeout(() => ctrl.abort(), 12000);
   try {
-    const form = new FormData();
-    form.append('audio', new File([blob], 'audio.webm', { type:'audio/webm' }));
+    const b64Audio = await _blobToBase64(blob);
     const r = await fetch(
       `https://api.cloudflare.com/client/v4/accounts/${cf_id}/ai/run/@cf/openai/whisper-large-v3-turbo`,
-      { signal:ctrl.signal, method:'POST', headers:{'Authorization':'Bearer '+cf_token}, body:form }
+      {
+        signal: ctrl.signal,
+        method: 'POST',
+        headers: { 'Authorization':'Bearer '+cf_token, 'Content-Type':'application/json' },
+        body: JSON.stringify({ audio: b64Audio, initial_prompt: WHISPER_PROMPT })
+      }
     );
     clearTimeout(tid);
     if (!r.ok) throw new Error('Cloudflare '+r.status);
     const d = await r.json();
     const tx = (d?.result?.text || '').trim();
-    if (!tx || tx.length < 3) { storyBuf=''; setS('idle'); return; }
-    onFinalTranscript(tx);
-  } catch(e) { clearTimeout(tid); showErr('STT failed', 'Deepgram + Groq + Cloudflare sab fail'); }
+    if (!tx || tx.length < 3 || (WHISPER_HALLUCINATIONS.has(tx.toLowerCase()) && blob.size < 25000)) {
+      if (_wsFallbackText) {
+        const fb = _wsFallbackText; _wsFallbackText = '';
+        onFinalTranscript(fb, 'Deepgram Live');
+        return;
+      }
+      if (!silentFallback) { storyBuf=''; storyBufChunks=0; setS('idle'); }
+      return;
+    }
+    _wsFallbackText = '';
+    onFinalTranscript(tx, 'Cloudflare Whisper');
+  } catch(e) {
+    clearTimeout(tid);
+    if (_wsFallbackText) {
+      const fb = _wsFallbackText; _wsFallbackText = '';
+      onFinalTranscript(fb, 'Deepgram Live');
+      return;
+    }
+    if (!silentFallback) showErr('STT failed', 'Deepgram + Groq + Cloudflare sab fail');
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  INTENT GATE HANDLER
+//  UNIFIED AUTO-GATE HANDLER (exact port of PC bot _handle_auto_utterance_text)
 // ═══════════════════════════════════════════════════════════════
-function onFinalTranscript(transcript) {
-  // Only process in active states — prevents stale STT from firing after manualSend
-  if (CUR !== 'listen' && CUR !== 'wait' && CUR !== 'proc') return;
+async function onFinalTranscript(transcript, providerName = 'Deepgram Live') {
+  if (CUR !== 'listen' && CUR !== 'wait' && CUR !== 'proc' && CUR !== 'ans') return;
+  const raw = (transcript || '').trim().replace(/\s+/g, ' ');
+  if (!raw) return;
 
   spoke = false;
   if (silT) { clearTimeout(silT); silT = null; }
 
-  if (isDuplicate(transcript)) { setCaption('', 'interim'); if (CUR === 'proc') startListen(); return; }
+  // 1. Skip pure backchannel fillers BEFORE touching any held story buffer!
+  if (isAutoFiller(raw)) {
+    if (!storyBuf && CUR !== 'ans') setCaption('', 'interim');
+    if (CUR === 'proc') startListen();
+    return;
+  }
 
-  const intent = classifyIntent(transcript);
+  // 2. Cancel pending flush timer & merge with active story buffer (8s window)
+  if (storyFlushT) { clearTimeout(storyFlushT); storyFlushT = null; }
+  const now = Date.now();
+  let candidate;
+  if (storyBuf && (now - storyBufTs) <= STORY_MERGE_WINDOW_MS) {
+    candidate = mergeTranscriptChunk(storyBuf, raw);
+  } else {
+    storyBuf = '';
+    storyBufTs = 0;
+    storyBufChunks = 0;
+    candidate = raw;
+  }
+
+  // 3. 3-way semantic intent gate with stale-call guard
+  const myIntentSeq = ++_intentSeq;
+  let intent = await classifyIntent(candidate);
+  if (myIntentSeq !== _intentSeq || (CUR !== 'listen' && CUR !== 'wait' && CUR !== 'proc' && CUR !== 'ans')) return;
+
+  // Never hold a story buffer indefinitely (>2 chunks or >=55 words -> send!)
+  if (intent === 'STORY_WAIT' && (storyBufChunks >= 2 || candidate.split(/\s+/).length >= 55)) {
+    intent = 'QUESTION_COMPLETE';
+  }
 
   if (intent === 'CHITCHAT') {
-    setCaption('', 'interim');
     storyBuf = '';
-    if (CUR === 'proc') startListen(); // VAD path se aaya — restart listening
+    storyBufTs = 0;
+    storyBufChunks = 0;
+    if (CUR !== 'ans') setCaption('', 'interim');
+    if (CUR === 'proc') startListen();
     return;
   }
 
   if (intent === 'STORY_WAIT') {
-    storyBuf = storyBuf ? storyBuf + ' ' + transcript : transcript;
+    storyBuf = candidate;
+    storyBufTs = Date.now();
+    storyBufChunks += 1;
     setCaption(storyBuf, 'story');
-    scheduleStoryFlush();
+    scheduleStoryFlush(storyBufTs);
     if (CUR === 'proc') {
-      // mic was off (came via REST STT) — restart it so user can continue speaking
       startListen().then(() => {
         if (CUR === 'listen') { setS('wait'); setCaption(storyBuf, 'story'); }
-        // if CUR==='err' (mic denied), error state stays — don't override
       });
-    } else {
+    } else if (CUR === 'listen') {
       setS('wait');
     }
     return;
   }
 
-  // QUESTION_COMPLETE — fire immediately
-  const fullQ = storyBuf ? storyBuf + ' ' + transcript : transcript;
-  storyBuf = '';
+  // QUESTION_COMPLETE — flush & send WITHOUT killing continuous Auto Mode!
   if (storyFlushT) { clearTimeout(storyFlushT); storyFlushT = null; }
-  _lastSentText = fullQ; _lastSentTs = Date.now();
-  stopAll();
-  doAIStream(fullQ); // streaming response (PC bot style)
+  storyBuf = '';
+  storyBufTs = 0;
+  storyBufChunks = 0;
+
+  if (isDuplicate(candidate, 6000)) {
+    if (CUR !== 'ans') setCaption('', 'interim');
+    if (CUR === 'proc') startListen();
+    return;
+  }
+
+  _lastSentNorm = normalizeAutoText(candidate);
+  _lastSentTs = Date.now();
+  _dgLastCommitTs = Date.now();
+  if (!autoMode && CUR === 'proc') {
+    // Came from manual stop & send — keep answer clean, let user restart or wait
+  }
+  doAIStream(candidate, providerName);
 }
 
-// Caption helper — fills expanding textarea
+// Caption helper — auto-expands while speaking, resets cleanly after send
+function updateCapButtons() {
+  const el = document.getElementById('cap-box');
+  const clearBtn = document.getElementById('btn-cap-clear');
+  const sendBtn = document.getElementById('btn-cap-send');
+  const hasText = !!(el && el.value.trim());
+  if (clearBtn) clearBtn.classList.toggle('show', hasText);
+  if (sendBtn) sendBtn.classList.toggle('ready', hasText || hasWsActiveText() || !!storyBuf);
+}
+
+function resetCapBox() {
+  const el = document.getElementById('cap-box');
+  if (!el) return;
+  el.value = '';
+  el.className = 'cap-interim';
+  el.style.height = '22px';
+  el.style.overflowY = 'hidden';
+  el.scrollTop = 0;
+  _userEditing = false;
+  updateCapButtons();
+}
+
+function clearCaptionBox() {
+  if (storyFlushT) { clearTimeout(storyFlushT); storyFlushT = null; }
+  consumeLiveText(); // discard live WS text without firing it as the next question
+  storyBuf = '';
+  storyBufTs = 0;
+  storyBufChunks = 0;
+  _intentSeq++;
+  if (autoMode) _startBackupRecorder();
+  resetCapBox();
+  if (CUR === 'wait') setS('listen');
+}
+
 function setCaption(text, type) {
   const el = document.getElementById('cap-box');
   if (!el) return;
@@ -825,8 +1540,19 @@ function setCaption(text, type) {
 function autoResizeCap() {
   const el = document.getElementById('cap-box');
   if (!el) return;
-  el.style.height = 'auto';
-  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  const maxH = Math.max(180, Math.floor(window.innerHeight * 0.45));
+  if (!el.value) {
+    el.style.height = '22px';
+    el.style.overflowY = 'hidden';
+    el.scrollTop = 0;
+  } else {
+    el.style.height = 'auto';
+    const nextH = Math.min(el.scrollHeight, maxH);
+    el.style.height = nextH + 'px';
+    el.style.overflowY = el.scrollHeight > maxH ? 'auto' : 'hidden';
+    el.scrollTop = el.scrollHeight;
+  }
+  updateCapButtons();
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -839,7 +1565,7 @@ function _buildMessages(q) {
   const msgs = [{ role:'system', content:SYS }];
   for (const [hq, ha] of _history.slice(-3)) {
     msgs.push({ role:'user',      content: hq });
-    msgs.push({ role:'assistant', content: ha.slice(0, 600) });
+    msgs.push({ role:'assistant', content: ha.slice(0, 1200) });
   }
   msgs.push({ role:'user', content: q });
   return msgs;
@@ -848,11 +1574,19 @@ function _buildMessages(q) {
 // ═══════════════════════════════════════════════════════════════
 //  AI STREAMING WATERFALL — Cerebras → Groq → Gemini → Nvidia
 // ═══════════════════════════════════════════════════════════════
-async function doAIStream(q) {
+let _lastSttLabel = 'Deepgram Live';
+
+async function doAIStream(q, sttLabel = 'Deepgram Live') {
   const myId = ++_reqId;
+  _lastSttLabel = sttLabel;
+
+  // Reset caption box immediately on send so it snaps back to its original single-line size
+  if (!hasWsActiveText() && !storyBuf && !_userEditing) {
+    resetCapBox();
+  }
 
   document.getElementById('q-text').textContent = 'Q: ' + q;
-  document.getElementById('tag-stt').textContent = '🎙 Deepgram';
+  document.getElementById('tag-stt').textContent = '🎙 ' + sttLabel;
   document.getElementById('tag-ai').textContent = '⚡ Streaming...';
   document.getElementById('ans-body').innerHTML =
     '<span style="color:#484f58;font-size:13px">● Generating...</span>';
@@ -888,7 +1622,7 @@ async function _streamProvider(q, p, myId) {
         method: 'POST',
         headers: { 'Authorization':'Bearer '+p.key, 'Content-Type':'application/json' },
         body: JSON.stringify({
-          model: mname, temperature: 0.35, max_tokens: 400, stream: true,
+          model: mname, temperature: 0.35, max_tokens: 1000, stream: true,
           messages: _buildMessages(q)
         })
       });
@@ -926,7 +1660,7 @@ async function _streamProvider(q, p, myId) {
       } finally { clearTimeout(streamTid); }
 
       if (!full || _reqId !== myId) return false;
-      showAns(q, full, 'Deepgram', p.name+' — '+mname.split('/').pop());
+      showAns(q, full, _lastSttLabel, p.name+' — '+mname.split('/').pop());
       return true;
     } catch(e) {
       clearTimeout(tid);
@@ -957,10 +1691,10 @@ function showAns(q, ans, stt, ai) {
   _history.push([q, ans]);
   if (_history.length > 3) _history.shift();
 
-  // clear caption box — answer screen pe clean slate
-  _userEditing = false;
-  const cb = document.getElementById('cap-box');
-  if(cb){ cb.value=''; cb.className='cap-interim'; autoResizeCap(); }
+  // Clear caption box only if speaker isn't already saying the next question
+  if (!hasWsActiveText() && !storyBuf && !_userEditing) {
+    resetCapBox();
+  }
 
   document.getElementById('q-text').textContent   = 'Q: '+q;
   document.getElementById('tag-stt').textContent  = '🎙 '+stt;
@@ -974,11 +1708,14 @@ function showAns(q, ans, stt, ai) {
   document.getElementById('content').scrollTop = 0;
   setS('ans');
 
-  if(autoRestartTimer) clearTimeout(autoRestartTimer);
-  autoRestartTimer = setTimeout(()=>{
-    autoRestartTimer = null;
-    if(CUR === 'ans') startListen();
-  }, 4000);
+  // In continuous Auto Mode, mic + Deepgram WS stay alive — no 4s restart gap!
+  if (autoRestartTimer) { clearTimeout(autoRestartTimer); autoRestartTimer = null; }
+  if (!autoMode) {
+    autoRestartTimer = setTimeout(()=>{
+      autoRestartTimer = null;
+      if (CUR === 'ans' && !autoMode) startListen();
+    }, 4000);
+  }
 }
 
 function showErr(title, detail) {
@@ -1024,16 +1761,36 @@ document.addEventListener('visibilitychange', () => {
 // ═══════════════════════════════════════════════════════════════
 async function manualSend() {
   const el = document.getElementById('cap-box');
-  const txt = el.value.trim();
-  if(!txt) return;
-  el.value=''; autoResizeCap(); _userEditing = false;
-  if(CUR==='listen'||CUR==='wait'||CUR==='proc'){ stopAll(); storyBuf=''; }
-  if(autoRestartTimer){ clearTimeout(autoRestartTimer); autoRestartTimer=null; }
-  _lastSentText = txt; _lastSentTs = Date.now();
-  await doAIStream(txt);
+  const typed = el.value.trim();
+  let txt = '';
+  let label = 'Typed';
+  if (_userEditing && typed) {
+    txt = typed;
+    consumeLiveText(); // mark any in-flight voice prefix as consumed
+  } else {
+    const live = consumeLiveText();
+    txt = (storyBuf && live) ? mergeTranscriptChunk(storyBuf, live) : (storyBuf || live || typed);
+    if (live || storyBuf) label = 'Deepgram Live';
+  }
+  if (!txt) return;
+  if (storyFlushT) { clearTimeout(storyFlushT); storyFlushT = null; }
+  storyBuf = '';
+  storyBufTs = 0;
+  storyBufChunks = 0;
+  _intentSeq++;
+  resetCapBox();
+  if (autoRestartTimer) { clearTimeout(autoRestartTimer); autoRestartTimer = null; }
+  _lastSentNorm = normalizeAutoText(txt);
+  const now = Date.now();
+  _lastSentTs = now;
+  _lastManualSendTs = now;
+  _dgLastCommitTs = now;
+  if (autoMode) _startBackupRecorder(); // keep mic + WS alive continuously (PC bot style)
+  await doAIStream(txt, label);
 }
 document.getElementById('cap-box').addEventListener('input', () => {
   _userEditing = !!document.getElementById('cap-box').value.trim();
+  autoResizeCap();
 });
 document.getElementById('cap-box').addEventListener('keydown', e => {
   if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); manualSend(); }
