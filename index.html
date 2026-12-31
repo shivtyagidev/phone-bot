@@ -586,8 +586,8 @@ async function classifyIntent(text) {
 
 // ── Auto-Gate Helpers (exact port of ultra-voice-copilot-working) ──────────
 function normalizeAutoText(text) {
-  // Preserve Unicode letters (Hindi/Devanagari etc.) so non-ASCII questions aren't wiped to ""
-  return (text || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  // Preserve Unicode letters + combining marks (Hindi/Devanagari matras!) so words stay intact
+  return (text || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function mergeTranscriptChunk(existing, newText) {
@@ -630,14 +630,18 @@ function isAutoFiller(text) {
     'bilkul','sahi hai','sahi h','ok hai','thik hai','hmm haan','namaste','dhanyawad'
   ]);
   const clauses = cleaned.split(/[,.;!]+/).map(c => c.replace(/[.,!?]+/g, '').trim()).filter(Boolean);
-  if (clauses.length && clauses.every(c => fillerPhrases.has(c))) return true;
-  const noPunct = cleaned.replace(/[.,!?]+/g, '').trim();
-  const words = noPunct.split(/\s+/).filter(Boolean);
   const fillerTokens = new Set([
     'ok','okay','yeah','yes','no','nope','yep','right','sure',
     'uh','huh','mm','hmm','cool','great','awesome','nice','fine',
     'alright','thanks','thank','you','hello','hi','hey','haan','han','accha','achha'
   ]);
+  if (clauses.length && clauses.every(c => {
+    if (fillerPhrases.has(c)) return true;
+    const cw = c.split(/\s+/).filter(Boolean);
+    return !cleaned.includes('?') && cw.length <= 3 && cw.every(w => fillerTokens.has(w));
+  })) return true;
+  const noPunct = cleaned.replace(/[.,!?]+/g, '').trim();
+  const words = noPunct.split(/\s+/).filter(Boolean);
   if (!cleaned.includes('?') && words.length <= 4 && words.every(w => fillerTokens.has(w))) return true;
   if (words.length <= 2 && !cleaned.includes('?')) {
     const keepShort = new Set([
