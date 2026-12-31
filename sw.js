@@ -1,4 +1,4 @@
-const CACHE = 'copilot-v3';
+const CACHE = 'copilot-v4';
 const FILES = ['/index.html', '/manifest.json', '/sw.js'];
 
 self.addEventListener('install', e => {
@@ -16,10 +16,13 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
-  // API calls — always network, never cache
-  if (e.request.url.includes('api.deepgram.com') ||
+  // API calls & non-GET requests — always network, never cache
+  if (e.request.method !== 'GET' ||
+      e.request.url.includes('api.deepgram.com') ||
       e.request.url.includes('api.groq.com') ||
       e.request.url.includes('api.cerebras.ai') ||
+      e.request.url.includes('api.cloudflare.com') ||
+      e.request.url.includes('generativelanguage.googleapis.com') ||
       e.request.url.includes('integrate.api.nvidia.com')) {
     e.respondWith(fetch(e.request));
     return;

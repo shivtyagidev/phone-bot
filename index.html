@@ -882,6 +882,78 @@ function consumeLiveText() {
   return live;
 }
 
+function _pickAudioMime() {
+  if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
+  for (const m of ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']) {
+    try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (_) {}
+  }
+  return '';
+}
+
+function _mimeToExt(mime) {
+  const m = (mime || '').toLowerCase();
+  if (m.includes('mp4') || m.includes('m4a')) return 'mp4';
+  if (m.includes('ogg')) return 'ogg';
+  if (m.includes('wav')) return 'wav';
+  return 'webm';
+}
+
+function _arrayBufferToBase64(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+async function _blobToWav16kBase64(blob) {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!AudioCtx || !OfflineCtx) throw new Error('no web audio');
+  const tmpCtx = new AudioCtx();
+  try {
+    const ab = await blob.arrayBuffer();
+    const decoded = await tmpCtx.decodeAudioData(ab.slice(0));
+    const targetRate = 16000;
+    const frameCount = Math.max(1, Math.ceil(decoded.duration * targetRate));
+    const offCtx = new OfflineCtx(1, frameCount, targetRate);
+    const src = offCtx.createBufferSource();
+    src.buffer = decoded;
+    src.connect(offCtx.destination);
+    src.start(0);
+    const rendered = await offCtx.startRendering();
+    const samples = rendered.getChannelData(0);
+
+    const dataLen = samples.length * 2;
+    const wavBuf = new ArrayBuffer(44 + dataLen);
+    const view = new DataView(wavBuf);
+    const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + dataLen, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, targetRate, true);
+    view.setUint32(28, targetRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, dataLen, true);
+    let offset = 44;
+    for (let i = 0; i < samples.length; i++, offset += 2) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    }
+    return { b64: _arrayBufferToBase64(wavBuf), mime: 'audio/wav' };
+  } finally {
+    try { await tmpCtx.close(); } catch (_) {}
+  }
+}
+
 function _startBackupRecorder() {
   if (!stream) return;
   if (recorder) {
@@ -892,7 +964,8 @@ function _startBackupRecorder() {
   }
   chunks = [];
   try {
-    const rec = new MediaRecorder(stream);
+    const mime = _pickAudioMime();
+    const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
     recorder = rec;
     rec.ondataavailable = e => { if (e.data && e.data.size > 0 && recorder === rec) chunks.push(e.data); };
     rec.start(100);
@@ -903,8 +976,9 @@ function _snapshotAndRestartBackupRecorder() {
   return new Promise(resolve => {
     const oldRec = recorder;
     const oldChunks = chunks;
+    const fallbackMime = (oldRec && oldRec.mimeType) || _pickAudioMime() || 'audio/webm';
     if (!oldRec || oldRec.state === 'inactive') {
-      const blob = oldChunks.length ? new Blob(oldChunks, { type:'audio/webm' }) : null;
+      const blob = oldChunks.length ? new Blob(oldChunks, { type: fallbackMime }) : null;
       if (autoMode && stream) _startBackupRecorder();
       else chunks = [];
       resolve(blob);
@@ -912,11 +986,11 @@ function _snapshotAndRestartBackupRecorder() {
     }
     chunks = [];
     oldRec.onstop = () => {
-      const blob = oldChunks.length ? new Blob(oldChunks, { type:'audio/webm' }) : null;
+      const blob = oldChunks.length ? new Blob(oldChunks, { type: fallbackMime }) : null;
       resolve(blob);
     };
     oldRec.ondataavailable = e => { if (e.data && e.data.size > 0) oldChunks.push(e.data); };
-    try { oldRec.stop(); } catch(_) { resolve(oldChunks.length ? new Blob(oldChunks, { type:'audio/webm' }) : null); }
+    try { oldRec.stop(); } catch(_) { resolve(oldChunks.length ? new Blob(oldChunks, { type: fallbackMime }) : null); }
     recorder = null;
     if (autoMode && stream) _startBackupRecorder();
   });
@@ -1306,10 +1380,11 @@ async function doSTTrest(blob, silentFallback = false) {
   const timeoutMs = Math.min(45000, Math.max(15000, Math.round(blob.size / 200000) * 1000 + 10000));
   const ctrl = new AbortController();
   const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
+  const contentType = (blob.type || 'audio/webm').split(';')[0];
   try {
     const r = await fetch(
       'https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true&punctuate=true&language=multi&' + STT_KEYTERM_QS,
-      { signal:ctrl.signal, method:'POST', headers:{'Authorization':'Token '+cfg().dg,'Content-Type':'audio/webm'}, body:blob }
+      { signal:ctrl.signal, method:'POST', headers:{'Authorization':'Token '+cfg().dg,'Content-Type':contentType}, body:blob }
     );
     clearTimeout(tid);
     if (!r.ok) throw new Error('Deepgram '+r.status);
@@ -1334,9 +1409,11 @@ async function doSTTgroq(blob, silentFallback = false) {
   const timeoutMs = Math.min(45000, Math.max(12000, Math.round(blob.size / 200000) * 1000 + 10000));
   const ctrl = new AbortController();
   const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
+  const mime = (blob.type || 'audio/webm').split(';')[0];
+  const ext  = _mimeToExt(mime);
   try {
     const form = new FormData();
-    form.append('file', new File([blob], 'audio.webm', { type:'audio/webm' }));
+    form.append('file', new File([blob], 'audio.' + ext, { type: mime }));
     form.append('model', 'whisper-large-v3-turbo');
     form.append('response_format', 'json');
     form.append('temperature', '0.0');
@@ -1354,24 +1431,22 @@ async function doSTTgroq(blob, silentFallback = false) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  CLOUDFLARE WORKERS AI STT (3rd fallback — base64 JSON like PC bot)
+//  CLOUDFLARE WORKERS AI STT (3rd fallback — 16kHz WAV base64 like PC bot)
 // ═══════════════════════════════════════════════════════════════
 async function doSTTcloudflare(blob, silentFallback = false) {
   if (!silentFallback) document.getElementById('proc-label').textContent = 'Cloudflare STT: edge fallback...';
   const { cf_id, cf_token } = cfg();
-  if (!cf_id || !cf_token) {
-    if (_wsFallbackText) {
-      const tx = _wsFallbackText; _wsFallbackText = '';
-      onFinalTranscript(tx, 'Deepgram Live');
-      return;
-    }
-    if (!silentFallback) showErr('STT failed', 'All STT providers fail ya keys missing');
-    return;
-  }
+  if (!cf_id || !cf_token) { await doSTTgemini(blob, silentFallback); return; }
   const ctrl = new AbortController();
   const tid  = setTimeout(() => ctrl.abort(), 12000);
   try {
-    const b64Audio = await _blobToBase64(blob);
+    let b64Audio;
+    try {
+      const wav = await _blobToWav16kBase64(blob);
+      b64Audio = wav.b64;
+    } catch (_) {
+      b64Audio = await _blobToBase64(blob);
+    }
     const r = await fetch(
       `https://api.cloudflare.com/client/v4/accounts/${cf_id}/ai/run/@cf/openai/whisper-large-v3-turbo`,
       {
@@ -1386,25 +1461,84 @@ async function doSTTcloudflare(blob, silentFallback = false) {
     const d = await r.json();
     const tx = (d?.result?.text || '').trim();
     if (!tx || tx.length < 3 || (WHISPER_HALLUCINATIONS.has(tx.toLowerCase()) && blob.size < 25000)) {
-      if (_wsFallbackText) {
-        const fb = _wsFallbackText; _wsFallbackText = '';
-        onFinalTranscript(fb, 'Deepgram Live');
-        return;
-      }
-      if (!silentFallback) { storyBuf=''; storyBufChunks=0; setS('idle'); }
-      return;
+      throw new Error('empty');
     }
     _wsFallbackText = '';
     onFinalTranscript(tx, 'Cloudflare Whisper');
   } catch(e) {
     clearTimeout(tid);
+    await doSTTgemini(blob, silentFallback);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  GEMINI AUDIO STT (4th fallback — verbatim Roman Hinglish like PC bot)
+// ═══════════════════════════════════════════════════════════════
+async function doSTTgemini(blob, silentFallback = false) {
+  if (!silentFallback) document.getElementById('proc-label').textContent = 'Gemini STT: audio fallback...';
+  const { gm } = cfg();
+  if (!gm) {
     if (_wsFallbackText) {
-      const fb = _wsFallbackText; _wsFallbackText = '';
-      onFinalTranscript(fb, 'Deepgram Live');
+      const tx = _wsFallbackText; _wsFallbackText = '';
+      onFinalTranscript(tx, 'Deepgram Live');
       return;
     }
-    if (!silentFallback) showErr('STT failed', 'Deepgram + Groq + Cloudflare sab fail');
+    if (!silentFallback) showErr('STT failed', 'All STT providers fail ya keys missing');
+    return;
   }
+
+  let audioPayload;
+  try {
+    audioPayload = await _blobToWav16kBase64(blob);
+  } catch (_) {
+    const b64 = await _blobToBase64(blob);
+    audioPayload = { b64, mime: (blob.type || 'audio/webm').split(';')[0] };
+  }
+
+  const prompt =
+    'Transcribe this audio verbatim with zero dropped words. Output ONLY the raw transcript text.\n' +
+    '- Supports English, Hindi, and mixed Hinglish code-switching without translation.\n' +
+    '- Transcribe all Hindi words accurately in Roman Hinglish script (e.g., \'React me state aur props me kya difference hota hai\').\n' +
+    '- Preserve exact technical terms in English (Node.js, React, Redis, Docker, Kubernetes, etc.).';
+
+  const body = JSON.stringify({
+    contents: [{
+      parts: [
+        { inlineData: { mimeType: audioPayload.mime, data: audioPayload.b64 } },
+        { text: prompt }
+      ]
+    }],
+    generationConfig: { temperature: 0.0, maxOutputTokens: 800 }
+  });
+
+  for (const model of ['gemini-2.0-flash-lite', 'gemini-2.5-flash']) {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 10000);
+    try {
+      const r = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${gm}`,
+        { signal: ctrl.signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body }
+      );
+      clearTimeout(tid);
+      if (!r.ok) continue;
+      const d = await r.json();
+      const tx = (d?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+      if (tx && tx.length >= 3) {
+        _wsFallbackText = '';
+        onFinalTranscript(tx, 'Gemini STT');
+        return;
+      }
+    } catch (_) {
+      clearTimeout(tid);
+    }
+  }
+
+  if (_wsFallbackText) {
+    const fb = _wsFallbackText; _wsFallbackText = '';
+    onFinalTranscript(fb, 'Deepgram Live');
+    return;
+  }
+  if (!silentFallback) showErr('STT failed', 'Deepgram + Groq + Cloudflare + Gemini sab fail');
 }
 
 // ═══════════════════════════════════════════════════════════════
