@@ -105,6 +105,8 @@ html{height:-webkit-fill-available}
 .btn-cap-send{background:#21262d;color:#484f58;font-size:14px}
 .btn-cap-send.ready{background:#1f6feb;color:#fff}
 .stt-badge{font-size:10px;color:#3fb950;letter-spacing:.5px;font-weight:700;opacity:.75;white-space:nowrap}
+.btn-speed{background:#161b22;border:1px solid #30363d;border-radius:10px;color:#79c0ff;font-size:10px;font-weight:700;padding:2px 7px;cursor:pointer;white-space:nowrap;margin-right:6px}
+.btn-speed:active{background:#21262d}
 
 /* ── BOTTOM BAR ── */
 .bottombar{padding:10px 14px 16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));border-top:1px solid #21262d;flex-shrink:0}
@@ -204,7 +206,8 @@ html{height:-webkit-fill-available}
 <div id="main" class="screen">
   <div class="topbar">
     <span class="topbar-title">NETWORK ANALYZER</span>
-    <span id="stt-badge" class="stt-badge" style="margin-left:auto;margin-right:10px">● Ready</span>
+    <span id="stt-badge" class="stt-badge" style="margin-left:auto;margin-right:8px">● Ready</span>
+    <button type="button" id="btn-speed" class="btn-speed" onclick="cycleSpeed()" title="Playback / speaking speed">1x</button>
     <button class="btn-gear" onclick="goSetup()">⚙</button>
   </div>
 
@@ -772,7 +775,7 @@ function handleMain() {
     else startListen();
   }
   else if (CUR==='listen'||CUR==='wait') {
-    if (hasWsActiveText() || storyBuf || chunks.length > 0) stopAndSend();
+    if (hasWsActiveText() || storyBuf || pcmTotalSamples > 3200) stopAndSend();
     else { stopAll(); storyBuf=''; storyBufChunks=0; setS('idle'); }
   }
   else if (CUR==='proc') { stopAll(); storyBuf=''; storyBufChunks=0; startListen(); }
@@ -782,19 +785,42 @@ function handleMain() {
 //  MIC + ENERGY VAD (reliable trigger) + WS CAPTIONS (bonus)
 // ═══════════════════════════════════════════════════════════════
 // ═══════════════════════════════════════════════════════════════
-//  CONTINUOUS AUTO MODE (matches ultra-voice-copilot-working)
+//  ULTRA-FAST RAW PCM 16kHz AUTO MODE (exact match to PC bot deepgram_ws.py)
+//  Zero MediaRecorder, zero Opus double-encoding, ~64ms linear16 streaming!
 // ═══════════════════════════════════════════════════════════════
+const PCM_RATE = 16000;
+const PCM_MAX_SAMPLES = PCM_RATE * 60; // cap ring buffer at 60s (~1.9MB)
+const PCM_WORKLET_SRC = `
+class PcmCaptureProcessor extends AudioWorkletProcessor {
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0];
+    if (ch && ch.length) {
+      const copy = new Float32Array(ch.length);
+      copy.set(ch);
+      this.port.postMessage(copy, [copy.buffer]);
+    }
+    return true;
+  }
+}
+registerProcessor('pcm-capture', PcmCaptureProcessor);
+`;
+
 let autoMode = false;
-let recorder = null, chunks = [], stream = null;
-let actx = null, analyser = null, raf = null, silT = null, spoke = false;
+let autoSpeed = parseFloat(localStorage.getItem('auto_speed') || '1') || 1;
+const SPEED_OPTS = [1, 1.5, 2];
+let stream = null, actx = null, micSrc = null, workletNode = null, scriptNode = null, zeroGain = null;
+let pcmChunks = [], pcmTotalSamples = 0; // raw Int16Array chunks @ 16kHz mono
+let _dsCarry = null;          // fractional sample accumulator for box-average resampling
+let _pcmSendBuf = [];         // batches tiny frames into ~64ms linear16 packets
+let _pcmSendLen = 0;
+let silT = null, spoke = false, _lastVolTs = 0;
 let dgWs = null;
-let dgCapRec = null;          // continuous WS audio recorder ref
 let dgKaTimer = null;         // WS KeepAlive interval ref (4s)
 let dgReconnectT = null;      // WS exponential backoff reconnect timer
 let dgReconnectAttempt = 0;
 let dgUtterBuf = '';          // accumulates is_final chunks until speech_final
 let dgInterim = '';           // latest interim text for current utterance
-let dgPreQueue = [];          // buffers audio chunks while WS is still connecting
+let dgPreQueue = [];          // buffers raw linear16 ArrayBuffers while WS connects
 let _dgLastCommitTs = 0;      // last time WS/manual committed a turn (for VAD yield)
 let _skipPrefixWords = [];    // prevents manual-send tail from repeating next turn
 let _skipPrefixTs = 0;
@@ -805,7 +831,37 @@ let storyBufTs = 0;
 let storyBufChunks = 0;
 let storyFlushT = null;
 let _userEditing = false;     // true jab user textarea mein type kar raha ho
-const THRESH = 0.015, SIL_MS = 2200, STORY_FLUSH_MS = 3800, STORY_MERGE_WINDOW_MS = 8000;
+let _lastCapDisplay = '';     // dedupe DOM writes (exact PC bot _last_display)
+let _lastCapType = '';
+let _lastCapHeight = 22;
+let _capResizeRaf = 0;
+const THRESH = 0.015, STORY_MERGE_WINDOW_MS = 8000;
+
+function _getSilMs() { return Math.max(1100, Math.round(2200 / autoSpeed)); }
+function _getStoryFlushMs() { return Math.max(2200, Math.round(3800 / autoSpeed)); }
+function _getEpMs() { return Math.max(500, Math.round(800 / autoSpeed)); }
+function _getUttMs() { return Math.max(1100, Math.round(1800 / autoSpeed)); }
+
+function _updateSpeedBtn() {
+  const b = document.getElementById('btn-speed');
+  if (b) b.textContent = (autoSpeed % 1 === 0 ? autoSpeed : autoSpeed.toFixed(1)) + 'x';
+}
+
+function cycleSpeed() {
+  const idx = SPEED_OPTS.indexOf(autoSpeed);
+  autoSpeed = SPEED_OPTS[(idx + 1) % SPEED_OPTS.length];
+  localStorage.setItem('auto_speed', String(autoSpeed));
+  _updateSpeedBtn();
+  // Reconnect WS cleanly so updated endpointing/utterance_end_ms take effect immediately
+  if (autoMode && stream && dgWs) {
+    const oldWs = dgWs;
+    dgWs = null;
+    oldWs.onclose = null; oldWs.onerror = null;
+    try { oldWs.close(); } catch (_) {}
+    if (dgKaTimer) { clearInterval(dgKaTimer); dgKaTimer = null; }
+    tryWsCaptions();
+  }
+}
 // All 43 NOVA3_TECH_KEYTERMS synced from ultra-voice-copilot-working/deepgram_ws.py
 const STT_KEYTERMS = [
   'Node.js','NestJS','Express.js','React','Next.js','Redux Toolkit',
@@ -954,46 +1010,135 @@ async function _blobToWav16kBase64(blob) {
   }
 }
 
-function _startBackupRecorder() {
-  if (!stream) return;
-  if (recorder) {
-    recorder.onstop = null;
-    recorder.ondataavailable = null;
-    if (recorder.state !== 'inactive') { try { recorder.stop(); } catch(_) {} }
-    recorder = null;
+// Downsample arbitrary native rate (48kHz / 44.1kHz / etc.) -> 16kHz Int16 PCM
+function _downsampleTo16kInt16(float32, srcRate) {
+  if (srcRate === PCM_RATE) {
+    const out = new Int16Array(float32.length);
+    for (let i = 0; i < float32.length; i++) {
+      const s = Math.max(-1, Math.min(1, float32[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+    }
+    return out;
   }
-  chunks = [];
-  try {
-    const mime = _pickAudioMime();
-    const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-    recorder = rec;
-    rec.ondataavailable = e => { if (e.data && e.data.size > 0 && recorder === rec) chunks.push(e.data); };
-    rec.start(100);
-  } catch(_) {}
+  const ratio = srcRate / PCM_RATE;
+  const outLen = Math.floor(float32.length / ratio);
+  if (outLen <= 0) return null;
+  const out = new Int16Array(outLen);
+  let pos = 0;
+  for (let i = 0; i < outLen; i++) {
+    const next = Math.min(float32.length, Math.floor((i + 1) * ratio));
+    let sum = 0, count = 0;
+    for (let j = pos; j < next; j++) { sum += float32[j]; count++; }
+    const avg = count ? (sum / count) : float32[Math.min(pos, float32.length - 1)];
+    const s = Math.max(-1, Math.min(1, avg));
+    out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+    pos = next;
+  }
+  return out;
 }
 
-function _snapshotAndRestartBackupRecorder() {
-  return new Promise(resolve => {
-    const oldRec = recorder;
-    const oldChunks = chunks;
-    const fallbackMime = (oldRec && oldRec.mimeType) || _pickAudioMime() || 'audio/webm';
-    if (!oldRec || oldRec.state === 'inactive') {
-      const blob = oldChunks.length ? new Blob(oldChunks, { type: fallbackMime }) : null;
-      if (autoMode && stream) _startBackupRecorder();
-      else chunks = [];
-      resolve(blob);
-      return;
+function _resetPcmBuffer() {
+  pcmChunks = [];
+  pcmTotalSamples = 0;
+}
+
+function _pcmChunksToWavBlob(arr, totalSamples) {
+  const dataLen = totalSamples * 2;
+  const wavBuf = new ArrayBuffer(44 + dataLen);
+  const view = new DataView(wavBuf);
+  const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataLen, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, PCM_RATE, true);
+  view.setUint32(28, PCM_RATE * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, dataLen, true);
+  const dst = new Int16Array(wavBuf, 44, totalSamples);
+  let off = 0;
+  for (let i = 0; i < arr.length; i++) {
+    const c = arr[i];
+    const remain = totalSamples - off;
+    if (remain <= 0) break;
+    if (c.length <= remain) { dst.set(c, off); off += c.length; }
+    else { dst.set(c.subarray(0, remain), off); off += remain; }
+  }
+  return new Blob([wavBuf], { type: 'audio/wav' });
+}
+
+function _snapshotAndResetPcmWav() {
+  if (pcmTotalSamples < 3200) { _resetPcmBuffer(); return null; } // <0.2s silence
+  const blob = _pcmChunksToWavBlob(pcmChunks, pcmTotalSamples);
+  _resetPcmBuffer();
+  return blob;
+}
+
+// Handles every raw float32 audio frame from AudioWorklet (or ScriptProcessor fallback)
+function _onRawAudioFrame(float32) {
+  if (!autoMode || !actx) return;
+  const pcm16 = _downsampleTo16kInt16(float32, actx.sampleRate);
+  if (!pcm16 || !pcm16.length) return;
+
+  // 1. Store into rolling 60s ring buffer for instant <1ms WAV fallback
+  pcmChunks.push(pcm16);
+  pcmTotalSamples += pcm16.length;
+  while (pcmTotalSamples > PCM_MAX_SAMPLES && pcmChunks.length > 1) {
+    pcmTotalSamples -= pcmChunks.shift().length;
+  }
+
+  // 2. Batch tiny frames into ~64ms (1024 samples) linear16 packets -> ZERO encode latency!
+  _pcmSendBuf.push(pcm16);
+  _pcmSendLen += pcm16.length;
+  if (_pcmSendLen >= 1024) {
+    const pkt = new Int16Array(_pcmSendLen);
+    let off = 0;
+    for (let i = 0; i < _pcmSendBuf.length; i++) { pkt.set(_pcmSendBuf[i], off); off += _pcmSendBuf[i].length; }
+    _pcmSendBuf = [];
+    _pcmSendLen = 0;
+    const ab = pkt.buffer;
+    if (dgWs && dgWs.readyState === WebSocket.OPEN) {
+      while (dgPreQueue.length) dgWs.send(dgPreQueue.shift());
+      dgWs.send(ab);
+    } else if (dgWs && dgWs.readyState === WebSocket.CONNECTING && dgPreQueue.length < 150) {
+      dgPreQueue.push(ab);
     }
-    chunks = [];
-    oldRec.onstop = () => {
-      const blob = oldChunks.length ? new Blob(oldChunks, { type: fallbackMime }) : null;
-      resolve(blob);
-    };
-    oldRec.ondataavailable = e => { if (e.data && e.data.size > 0) oldChunks.push(e.data); };
-    try { oldRec.stop(); } catch(_) { resolve(oldChunks.length ? new Blob(oldChunks, { type: fallbackMime }) : null); }
-    recorder = null;
-    if (autoMode && stream) _startBackupRecorder();
-  });
+  }
+
+  // 3. Fast integer RMS + zero-reflow throttled vol-bar (only when visible, ~15 FPS)
+  let sumSq = 0;
+  for (let i = 0; i < pcm16.length; i++) {
+    const v = pcm16[i] / 32768;
+    sumSq += v * v;
+  }
+  const rms = Math.sqrt(sumSq / pcm16.length);
+  if (CUR === 'listen') {
+    const now = performance.now();
+    if (now - _lastVolTs >= 65) {
+      _lastVolTs = now;
+      const vb = document.getElementById('vol-bar');
+      if (vb) vb.style.width = Math.min(100, rms * 600) + '%';
+    }
+  }
+
+  if (rms > THRESH) {
+    if (_userEditing && (CUR === 'listen' || CUR === 'wait')) {
+      resetCapBox();
+    }
+    spoke = true;
+    if (silT) { clearTimeout(silT); silT = null; }
+  } else if (spoke && !silT) {
+    silT = setTimeout(() => {
+      silT = null;
+      if (!autoMode || _userEditing) return;
+      if (CUR === 'listen' || CUR === 'wait' || CUR === 'ans') _onVadSegmentEnd();
+    }, _getSilMs());
+  }
 }
 
 async function startListen() {
@@ -1001,59 +1146,58 @@ async function startListen() {
   autoMode = true;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: { noiseSuppression:true, echoCancellation:true, autoGainControl:true },
+      audio: { noiseSuppression:true, echoCancellation:true, autoGainControl:true, channelCount:1 },
       video: false
     });
-    actx = new (window.AudioContext || window.webkitAudioContext)();
-    analyser = actx.createAnalyser();
-    analyser.fftSize = 512;
-    actx.createMediaStreamSource(stream).connect(analyser);
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    actx = new AudioCtx();
+    if (actx.state === 'suspended') { try { await actx.resume(); } catch (_) {} }
+    micSrc = actx.createMediaStreamSource(stream);
+    zeroGain = actx.createGain();
+    zeroGain.gain.value = 0;
+    zeroGain.connect(actx.destination);
 
-    spoke = false; _userEditing = false;
-    _startBackupRecorder();
-
-    setCaption('', 'interim');
+    _resetPcmBuffer();
+    _pcmSendBuf = [];
+    _pcmSendLen = 0;
+    spoke = false;
+    resetCapBox();
+    _updateSpeedBtn();
     document.getElementById('stt-badge').textContent = '● Connecting...';
     setS('listen');
     acquireWakeLock();
-    runVAD();
+
+    // Open Deepgram WS FIRST so handshake overlaps with AudioWorklet init
     tryWsCaptions();
+
+    let workletOk = false;
+    if (actx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+      try {
+        const wBlob = new Blob([PCM_WORKLET_SRC], { type: 'application/javascript' });
+        const wUrl = URL.createObjectURL(wBlob);
+        await actx.audioWorklet.addModule(wUrl);
+        URL.revokeObjectURL(wUrl);
+        workletNode = new AudioWorkletNode(actx, 'pcm-capture');
+        workletNode.port.onmessage = e => { if (e.data) _onRawAudioFrame(e.data); };
+        micSrc.connect(workletNode);
+        workletNode.connect(zeroGain);
+        workletOk = true;
+      } catch (_) {}
+    }
+    if (!workletOk && actx.createScriptProcessor) {
+      // Fallback for older mobile browsers/WebViews
+      scriptNode = actx.createScriptProcessor(2048, 1, 1);
+      scriptNode.onaudioprocess = e => {
+        const ch = e.inputBuffer.getChannelData(0);
+        if (ch && ch.length) _onRawAudioFrame(ch);
+      };
+      micSrc.connect(scriptNode);
+      scriptNode.connect(zeroGain);
+    }
   } catch(e) {
     autoMode = false;
     showErr('Mic access nahi mila', e.message);
   }
-}
-
-// Energy VAD — yields to Deepgram WS (same logic as PC bot _on_vad_segment)
-function runVAD() {
-  if (!analyser) return;
-  const arr = new Uint8Array(analyser.fftSize);
-  function tick() {
-    if (!autoMode || !analyser) return;
-    analyser.getByteTimeDomainData(arr);
-    let s = 0;
-    for (let i=0; i<arr.length; i++) { const v=(arr[i]-128)/128; s+=v*v; }
-    const rms = Math.sqrt(s/arr.length);
-    const vb = document.getElementById('vol-bar');
-    if (vb) vb.style.width = Math.min(100, rms*600)+'%';
-    if (rms > THRESH) {
-      if (_userEditing && (CUR==='listen'||CUR==='wait')) {
-        _userEditing = false;
-        const cb = document.getElementById('cap-box');
-        if (cb) { cb.value = ''; autoResizeCap(); }
-      }
-      spoke = true;
-      if (silT) { clearTimeout(silT); silT=null; }
-    } else if (spoke && !silT) {
-      silT = setTimeout(() => {
-        silT = null;
-        if (!autoMode || _userEditing) return;
-        if (CUR==='listen'||CUR==='wait'||CUR==='ans') _onVadSegmentEnd();
-      }, SIL_MS);
-    }
-    if (autoMode && (CUR==='listen'||CUR==='wait'||CUR==='ans')) raf = requestAnimationFrame(tick);
-  }
-  raf = requestAnimationFrame(tick);
 }
 
 async function _onVadSegmentEnd() {
@@ -1062,22 +1206,20 @@ async function _onVadSegmentEnd() {
   const wsOpen = !!(dgWs && dgWs.readyState === WebSocket.OPEN);
 
   if (wsOpen) {
-    if (wsRecentlyCommitted(4500)) { _startBackupRecorder(); return; }
+    if (wsRecentlyCommitted(4500)) { _resetPcmBuffer(); return; }
     if (hasWsActiveText()) {
       // Wait up to 1.4s for Deepgram WS to commit (same as PC bot 14 x 0.1s)
       for (let i = 0; i < 14; i++) {
         await new Promise(r => setTimeout(r, 100));
-        if (!autoMode || wsRecentlyCommitted(4500)) { if (autoMode) _startBackupRecorder(); return; }
+        if (!autoMode || wsRecentlyCommitted(4500)) { if (autoMode) _resetPcmBuffer(); return; }
       }
     }
-    // Check one last time before running REST fallback
-    if (wsRecentlyCommitted(4500)) { _startBackupRecorder(); return; }
+    if (wsRecentlyCommitted(4500)) { _resetPcmBuffer(); return; }
   }
 
-  const blob = await _snapshotAndRestartBackupRecorder();
-  if (!blob || blob.size < 3000) return;
-  const wsLeftover = dgUtterBuf.trim();
-  _wsFallbackText = wsLeftover;
+  const blob = _snapshotAndResetPcmWav();
+  if (!blob) return;
+  _wsFallbackText = dgUtterBuf.trim();
   await doSTTrest(blob, true);
 }
 
@@ -1091,51 +1233,33 @@ function _scheduleWsReconnect() {
   }, delay);
 }
 
-// WS: continuous live captions + accumulated is_final buffer + pre-connect queue
+// WS: raw linear16 16kHz mono PCM streaming (EXACT match to PC bot deepgram_ws.py!)
 function tryWsCaptions() {
   try {
     const { dg } = cfg();
     if (!dg) { document.getElementById('stt-badge').textContent = '● REST'; return; }
-    const activeStream = stream;
-    if (!activeStream) return;
+    if (!stream) return;
 
     if (dgReconnectT) { clearTimeout(dgReconnectT); dgReconnectT = null; }
-    if (dgCapRec) {
-      dgCapRec.ondataavailable = null;
-      if (dgCapRec.state !== 'inactive') { try { dgCapRec.stop(); } catch(_) {} }
-      dgCapRec = null;
-    }
     dgUtterBuf = '';
     dgInterim = '';
     dgPreQueue = [];
 
     const ws = new WebSocket(
       'wss://api.deepgram.com/v1/listen?' +
-      'model=nova-3&language=multi&smart_format=true&punctuate=true&filler_words=false&' +
-      'interim_results=true&endpointing=800&utterance_end_ms=1800&' +
+      'model=nova-3&language=multi&encoding=linear16&sample_rate=16000&channels=1&' +
+      'smart_format=true&punctuate=true&filler_words=false&' +
+      `interim_results=true&endpointing=${_getEpMs()}&utterance_end_ms=${_getUttMs()}&` +
       STT_KEYTERM_QS,
       ['token', dg]
     );
+    ws.binaryType = 'arraybuffer';
     dgWs = ws;
-
-    // Start capturing immediately so words spoken while WS connects aren't lost
-    const capRec = new MediaRecorder(activeStream);
-    dgCapRec = capRec;
-    capRec.ondataavailable = e => {
-      if (!e.data || e.data.size === 0 || dgWs !== ws) return;
-      if (ws.readyState === WebSocket.OPEN) {
-        while (dgPreQueue.length) ws.send(dgPreQueue.shift());
-        ws.send(e.data);
-      } else if (ws.readyState === WebSocket.CONNECTING && dgPreQueue.length < 50) {
-        dgPreQueue.push(e.data);
-      }
-    };
-    capRec.start(200);
 
     ws.onopen = () => {
       if (dgWs !== ws) return;
       dgReconnectAttempt = 0;
-      document.getElementById('stt-badge').textContent = '⚡ AUTO LIVE';
+      document.getElementById('stt-badge').textContent = '⚡ LIVE PCM';
       while (dgPreQueue.length && ws.readyState === WebSocket.OPEN) {
         ws.send(dgPreQueue.shift());
       }
@@ -1161,7 +1285,7 @@ function tryWsCaptions() {
             _dgLastCommitTs = Date.now();
             spoke = false;
             if (silT) { clearTimeout(silT); silT = null; }
-            _startBackupRecorder();
+            _resetPcmBuffer();
             onFinalTranscript(full, 'Deepgram Live');
           }
           return;
@@ -1197,7 +1321,7 @@ function tryWsCaptions() {
             _dgLastCommitTs = Date.now();
             spoke = false;
             if (silT) { clearTimeout(silT); silT = null; }
-            _startBackupRecorder();
+            _resetPcmBuffer();
             onFinalTranscript(full, 'Deepgram Live');
           }
         }
@@ -1206,11 +1330,6 @@ function tryWsCaptions() {
     ws.onerror = () => {
       if (dgWs !== ws) return;
       document.getElementById('stt-badge').textContent = '● REST';
-      if (dgCapRec === capRec) {
-        capRec.ondataavailable = null;
-        if (capRec.state !== 'inactive') { try { capRec.stop(); } catch(_) {} }
-        dgCapRec = null;
-      }
       dgPreQueue = [];
       dgWs = null;
       _scheduleWsReconnect();
@@ -1238,28 +1357,24 @@ function _joinSpeech(...parts) {
 
 function stopAll() {
   autoMode = false;
-  if (raf)  { cancelAnimationFrame(raf); raf=null; }
   if (silT) { clearTimeout(silT); silT=null; }
   if (storyFlushT) { clearTimeout(storyFlushT); storyFlushT=null; }
   if (dgKaTimer) { clearInterval(dgKaTimer); dgKaTimer=null; }
   if (dgReconnectT) { clearTimeout(dgReconnectT); dgReconnectT=null; }
-  if (recorder) {
-    recorder.onstop = null;
-    recorder.ondataavailable = null;
-    if (recorder.state !== 'inactive') { try { recorder.stop(); } catch(_) {} }
-    recorder = null;
-  }
-  if (dgCapRec) {
-    dgCapRec.ondataavailable = null;
-    if (dgCapRec.state !== 'inactive') { try { dgCapRec.stop(); } catch(_) {} }
-    dgCapRec = null;
-  }
+  if (_capResizeRaf) { cancelAnimationFrame(_capResizeRaf); _capResizeRaf = 0; }
+  if (workletNode) { try { workletNode.port.onmessage = null; workletNode.disconnect(); } catch(_) {} workletNode = null; }
+  if (scriptNode) { try { scriptNode.onaudioprocess = null; scriptNode.disconnect(); } catch(_) {} scriptNode = null; }
+  if (micSrc) { try { micSrc.disconnect(); } catch(_) {} micSrc = null; }
+  if (zeroGain) { try { zeroGain.disconnect(); } catch(_) {} zeroGain = null; }
   if (dgWs && dgWs.readyState <= WebSocket.OPEN) { dgWs.onclose = null; dgWs.onerror = null; dgWs.close(); dgWs = null; }
-  if (stream)  { stream.getTracks().forEach(t=>t.stop()); stream=null; }
-  if (actx)    { actx.close(); actx=null; }
+  if (stream) { stream.getTracks().forEach(t=>t.stop()); stream=null; }
+  if (actx) { try { actx.close(); } catch(_) {} actx=null; }
   dgUtterBuf = '';
   dgInterim = '';
   dgPreQueue = [];
+  _pcmSendBuf = [];
+  _pcmSendLen = 0;
+  _resetPcmBuffer();
   dgReconnectAttempt = 0;
   _skipPrefixWords = [];
   _skipPrefixTs = 0;
@@ -1267,7 +1382,6 @@ function stopAll() {
   storyBuf = '';
   storyBufTs = 0;
   storyBufChunks = 0;
-  chunks = [];
   _intentSeq++;
   spoke = false;
   const badge = document.getElementById('stt-badge');
@@ -1276,58 +1390,24 @@ function stopAll() {
 
 function stopAndSend() {
   if (CUR!=='listen' && CUR!=='wait') return;
-  autoMode = false;
-  if (raf)  { cancelAnimationFrame(raf); raf=null; }
-  if (silT) { clearTimeout(silT); silT=null; }
-  if (storyFlushT) { clearTimeout(storyFlushT); storyFlushT=null; }
-  if (dgKaTimer) { clearInterval(dgKaTimer); dgKaTimer=null; }
-  if (dgReconnectT) { clearTimeout(dgReconnectT); dgReconnectT=null; }
-  _wsFallbackText = _joinSpeech(dgUtterBuf, dgInterim);
-  dgUtterBuf = '';
-  dgInterim = '';
-  dgPreQueue = [];
-  if (dgCapRec) {
-    dgCapRec.ondataavailable = null;
-    if (dgCapRec.state !== 'inactive') { try { dgCapRec.stop(); } catch(_) {} }
-    dgCapRec = null;
-  }
-  if (dgWs) { dgWs.onclose=null; dgWs.onerror=null; dgWs.close(); dgWs=null; }
+  const blob = _snapshotAndResetPcmWav();
+  const wsFallback = _joinSpeech(dgUtterBuf, dgInterim);
+  const savedStory = storyBuf;
+  stopAll();
+  _wsFallbackText = wsFallback;
+  storyBuf = savedStory;
   _userEditing = false;
   setS('proc');
 
-  function _releaseMedia() {
-    if (stream) { stream.getTracks().forEach(t=>t.stop()); stream=null; }
-    if (actx)   { actx.close(); actx=null; }
-  }
-
-  function _handleShortOrEmpty() {
-    if (_wsFallbackText) {
-      const tx = _wsFallbackText; _wsFallbackText = '';
-      onFinalTranscript(tx, 'Deepgram Live');
-    } else if (storyBuf) {
-      triggerStoryFlush();
-    } else {
-      setS('idle');
-    }
-  }
-
-  if (recorder && recorder.state!=='inactive') {
-    recorder.onstop = async () => {
-      if (CUR !== 'proc') return;
-      const blob = new Blob(chunks, { type:'audio/webm' });
-      _releaseMedia();
-      if (blob.size < 3000) { _handleShortOrEmpty(); return; }
-      await doSTTrest(blob, false);
-    };
-    recorder.stop();
-  } else if (chunks.length > 0) {
-    const blob = new Blob(chunks, { type:'audio/webm' });
-    _releaseMedia();
-    if (blob.size >= 3000) doSTTrest(blob, false);
-    else _handleShortOrEmpty();
+  if (blob) {
+    doSTTrest(blob, false);
+  } else if (_wsFallbackText) {
+    const tx = _wsFallbackText; _wsFallbackText = '';
+    onFinalTranscript(tx, 'Deepgram Live');
+  } else if (storyBuf) {
+    triggerStoryFlush();
   } else {
-    _releaseMedia();
-    _handleShortOrEmpty();
+    setS('idle');
   }
 }
 
@@ -1349,7 +1429,7 @@ function scheduleStoryFlush(expectedTs = storyBufTs) {
       return;
     }
     triggerStoryFlush();
-  }, STORY_FLUSH_MS);
+  }, _getStoryFlushMs());
 }
 
 function triggerStoryFlush() {
@@ -1367,7 +1447,7 @@ function triggerStoryFlush() {
   _lastSentNorm = normalizeAutoText(q);
   _lastSentTs = Date.now();
   _dgLastCommitTs = Date.now();
-  if (autoMode) _startBackupRecorder();
+  if (autoMode) _resetPcmBuffer();
   else stopAll();
   doAIStream(q);
 }
@@ -1441,11 +1521,15 @@ async function doSTTcloudflare(blob, silentFallback = false) {
   const tid  = setTimeout(() => ctrl.abort(), 12000);
   try {
     let b64Audio;
-    try {
-      const wav = await _blobToWav16kBase64(blob);
-      b64Audio = wav.b64;
-    } catch (_) {
+    if ((blob.type || '').includes('wav')) {
       b64Audio = await _blobToBase64(blob);
+    } else {
+      try {
+        const wav = await _blobToWav16kBase64(blob);
+        b64Audio = wav.b64;
+      } catch (_) {
+        b64Audio = await _blobToBase64(blob);
+      }
     }
     const r = await fetch(
       `https://api.cloudflare.com/client/v4/accounts/${cf_id}/ai/run/@cf/openai/whisper-large-v3-turbo`,
@@ -1488,11 +1572,15 @@ async function doSTTgemini(blob, silentFallback = false) {
   }
 
   let audioPayload;
-  try {
-    audioPayload = await _blobToWav16kBase64(blob);
-  } catch (_) {
-    const b64 = await _blobToBase64(blob);
-    audioPayload = { b64, mime: (blob.type || 'audio/webm').split(';')[0] };
+  if ((blob.type || '').includes('wav')) {
+    audioPayload = { b64: await _blobToBase64(blob), mime: 'audio/wav' };
+  } else {
+    try {
+      audioPayload = await _blobToWav16kBase64(blob);
+    } catch (_) {
+      const b64 = await _blobToBase64(blob);
+      audioPayload = { b64, mime: (blob.type || 'audio/webm').split(';')[0] };
+    }
   }
 
   const prompt =
@@ -1641,11 +1729,15 @@ function updateCapButtons() {
 function resetCapBox() {
   const el = document.getElementById('cap-box');
   if (!el) return;
+  if (_capResizeRaf) { cancelAnimationFrame(_capResizeRaf); _capResizeRaf = 0; }
   el.value = '';
   el.className = 'cap-interim';
   el.style.height = '22px';
   el.style.overflowY = 'hidden';
   el.scrollTop = 0;
+  _lastCapDisplay = '';
+  _lastCapType = '';
+  _lastCapHeight = 22;
   _userEditing = false;
   updateCapButtons();
 }
@@ -1657,36 +1749,54 @@ function clearCaptionBox() {
   storyBufTs = 0;
   storyBufChunks = 0;
   _intentSeq++;
-  if (autoMode) _startBackupRecorder();
+  if (autoMode) _resetPcmBuffer();
   resetCapBox();
   if (CUR === 'wait') setS('listen');
 }
 
 function setCaption(text, type) {
+  if (_userEditing) return; // user type kar raha hai — overwrite mat karo
+  const t = type === 'story' ? 'story' : type === 'final' ? 'final' : 'interim';
+  if (text === _lastCapDisplay && t === _lastCapType) return; // exact PC bot dedupe: zero unnecessary DOM work
   const el = document.getElementById('cap-box');
   if (!el) return;
-  if (_userEditing) return; // user type kar raha hai — overwrite mat karo
+  _lastCapDisplay = text;
+  _lastCapType = t;
   el.value = text;
-  el.className = 'cap-' + (type==='story' ? 'story' : type==='final' ? 'final' : 'interim');
+  el.className = 'cap-' + t;
   autoResizeCap();
 }
 
+// Batched via requestAnimationFrame -> ZERO layout thrashing even at 2x speed!
 function autoResizeCap() {
-  const el = document.getElementById('cap-box');
-  if (!el) return;
-  const maxH = Math.max(180, Math.floor(window.innerHeight * 0.45));
-  if (!el.value) {
-    el.style.height = '22px';
-    el.style.overflowY = 'hidden';
-    el.scrollTop = 0;
-  } else {
-    el.style.height = 'auto';
-    const nextH = Math.min(el.scrollHeight, maxH);
-    el.style.height = nextH + 'px';
-    el.style.overflowY = el.scrollHeight > maxH ? 'auto' : 'hidden';
-    el.scrollTop = el.scrollHeight;
-  }
-  updateCapButtons();
+  if (_capResizeRaf) return;
+  _capResizeRaf = requestAnimationFrame(() => {
+    _capResizeRaf = 0;
+    const el = document.getElementById('cap-box');
+    if (!el) return;
+    if (!el.value) {
+      if (_lastCapHeight !== 22) {
+        el.style.height = '22px';
+        el.style.overflowY = 'hidden';
+        el.scrollTop = 0;
+        _lastCapHeight = 22;
+      }
+    } else {
+      const maxH = Math.max(180, Math.floor(window.innerHeight * 0.45));
+      el.style.height = 'auto';
+      const sh = el.scrollHeight;
+      const nextH = Math.min(sh, maxH);
+      if (nextH !== _lastCapHeight) {
+        el.style.height = nextH + 'px';
+        _lastCapHeight = nextH;
+      } else {
+        el.style.height = _lastCapHeight + 'px';
+      }
+      el.style.overflowY = sh > maxH ? 'auto' : 'hidden';
+      el.scrollTop = sh;
+    }
+    updateCapButtons();
+  });
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1919,7 +2029,7 @@ async function manualSend() {
   _lastSentTs = now;
   _lastManualSendTs = now;
   _dgLastCommitTs = now;
-  if (autoMode) _startBackupRecorder(); // keep mic + WS alive continuously (PC bot style)
+  if (autoMode) _resetPcmBuffer(); // keep mic + raw PCM WS alive continuously (PC bot style)
   await doAIStream(txt, label);
 }
 document.getElementById('cap-box').addEventListener('input', () => {
@@ -1986,6 +2096,7 @@ if('serviceWorker' in navigator){
 //  INIT
 // ═══════════════════════════════════════════════════════════════
 document.addEventListener('DOMContentLoaded',()=>{
+  _updateSpeedBtn();
   const savedPin = localStorage.getItem('pin');
   if (savedPin) {
     document.getElementById('pin-screen').classList.add('active');
