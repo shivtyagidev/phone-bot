@@ -843,7 +843,14 @@ let _lastCapDisplay = '';     // dedupe DOM writes (exact PC bot _last_display)
 let _lastCapType = '';
 let _lastCapHeight = 22;
 let _capResizeRaf = 0;
-const THRESH = 0.015, STORY_MERGE_WINDOW_MS = 8000;
+let _noiseFloor = 0.005;      // adaptive ambient noise floor for far-field laptop / fan rooms
+let dgWsEverOpened = false;
+const MAX_WS_FAILS = 3;
+const STORY_MERGE_WINDOW_MS = 8000;
+
+function _getDynamicThresh() {
+  return Math.max(0.010, Math.min(0.045, _noiseFloor * 2.5));
+}
 
 function _getSilMs() { return Math.max(1100, Math.round(2200 / autoSpeed)); }
 function _getStoryFlushMs() { return Math.max(2200, Math.round(3800 / autoSpeed)); }
@@ -1047,20 +1054,29 @@ function _onRawAudioFrame(float32) {
     _pcmSendLen = 0;
     const ab = pkt.buffer;
     if (dgWs && dgWs.readyState === WebSocket.OPEN) {
-      while (dgPreQueue.length) dgWs.send(dgPreQueue.shift());
-      dgWs.send(ab);
+      try {
+        while (dgPreQueue.length) dgWs.send(dgPreQueue.shift());
+        dgWs.send(ab);
+      } catch (_) {}
     } else if (dgWs && dgWs.readyState === WebSocket.CONNECTING && dgPreQueue.length < 150) {
       dgPreQueue.push(ab);
     }
   }
 
-  // 3. Fast integer RMS + zero-reflow throttled vol-bar (only when visible, ~15 FPS)
+  // 3. Fast integer RMS + adaptive noise-floor VAD (handles quiet laptop speakers & fan noise)
   let sumSq = 0;
   for (let i = 0; i < pcm16.length; i++) {
     const v = pcm16[i] / 32768;
     sumSq += v * v;
   }
   const rms = Math.sqrt(sumSq / pcm16.length);
+  const thresh = _getDynamicThresh();
+  // Slowly update ambient noise floor when below speech threshold (or if lower than current floor)
+  if (rms < _noiseFloor) {
+    _noiseFloor = _noiseFloor * 0.85 + rms * 0.15;
+  } else if (rms < thresh) {
+    _noiseFloor = Math.min(0.025, _noiseFloor * 0.992 + rms * 0.008);
+  }
   if (CUR === 'listen') {
     const now = performance.now();
     if (now - _lastVolTs >= 65) {
@@ -1070,7 +1086,7 @@ function _onRawAudioFrame(float32) {
     }
   }
 
-  if (rms > THRESH) {
+  if (rms > thresh) {
     if (_userEditing && (CUR === 'listen' || CUR === 'wait')) {
       resetCapBox();
     }
@@ -1093,6 +1109,19 @@ async function startListen() {
       audio: { noiseSuppression:true, echoCancellation:true, autoGainControl:true, channelCount:1 },
       video: false
     });
+    // Detect if a phone call or OS steals the mic mid-interview
+    const audioTrack = stream.getAudioTracks && stream.getAudioTracks()[0];
+    if (audioTrack) {
+      audioTrack.onended = () => {
+        if (autoMode) {
+          stopAll();
+          const b = document.getElementById('stt-badge');
+          if (b) b.textContent = '● Mic Lost';
+        }
+      };
+    }
+    _noiseFloor = 0.005;
+    dgReconnectAttempt = 0;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     actx = new AudioCtx();
     if (actx.state === 'suspended') { try { await actx.resume(); } catch (_) {} }
@@ -1170,6 +1199,12 @@ async function _onVadSegmentEnd() {
 function _scheduleWsReconnect() {
   if (!autoMode || !stream || dgReconnectT) return;
   dgReconnectAttempt++;
+  // Stop battery-draining reconnect spam if WS never opens (e.g. bad key / blocked network)
+  if (!dgWsEverOpened && dgReconnectAttempt >= MAX_WS_FAILS) {
+    const b = document.getElementById('stt-badge');
+    if (b) b.textContent = '● REST';
+    return;
+  }
   const delay = Math.min(15000, 1000 * Math.pow(2, Math.min(dgReconnectAttempt - 1, 4)));
   dgReconnectT = setTimeout(() => {
     dgReconnectT = null;
@@ -1185,6 +1220,7 @@ function tryWsCaptions() {
     if (!stream) return;
 
     if (dgReconnectT) { clearTimeout(dgReconnectT); dgReconnectT = null; }
+    dgWsEverOpened = false;
     dgUtterBuf = '';
     dgInterim = '';
     dgPreQueue = [];
@@ -1202,16 +1238,19 @@ function tryWsCaptions() {
 
     ws.onopen = () => {
       if (dgWs !== ws) return;
+      dgWsEverOpened = true;
       dgReconnectAttempt = 0;
       document.getElementById('stt-badge').textContent = '⚡ LIVE PCM';
-      while (dgPreQueue.length && ws.readyState === WebSocket.OPEN) {
-        ws.send(dgPreQueue.shift());
-      }
+      try {
+        while (dgPreQueue.length && ws.readyState === WebSocket.OPEN) {
+          ws.send(dgPreQueue.shift());
+        }
+      } catch (_) {}
       // KeepAlive every 4s (exact match to PC bot deepgram_ws.py)
       if (dgKaTimer) clearInterval(dgKaTimer);
       dgKaTimer = setInterval(() => {
         if (dgWs === ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({type:'KeepAlive'}));
+          try { ws.send(JSON.stringify({type:'KeepAlive'})); } catch (_) {}
         } else {
           clearInterval(dgKaTimer);
           dgKaTimer = null;
@@ -1886,7 +1925,7 @@ function formatAnswerHtml(rawText, normalizeBullets = false) {
 function _renderPartial(text, provider) {
   const body = document.getElementById('ans-body');
   body.innerHTML = formatAnswerHtml(text, false);
-  body.scrollTop = body.scrollHeight;
+  // Keep top visible while streaming so candidate can start reading bullet #1 immediately!
   document.getElementById('tag-ai').textContent = '⚡ ' + provider;
 }
 
@@ -1962,6 +2001,7 @@ document.addEventListener('visibilitychange', () => {
     }
     // Reconnect Deepgram WS if OS closed it while backgrounded
     if (autoMode && stream && !dgWs) {
+      dgReconnectAttempt = 0;
       tryWsCaptions();
     }
   }
