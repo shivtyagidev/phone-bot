@@ -1043,10 +1043,10 @@ function _onRawAudioFrame(float32) {
     pcmTotalSamples -= pcmChunks.shift().length;
   }
 
-  // 2. Batch tiny frames into ~64ms (1024 samples) linear16 packets -> ZERO encode latency!
+  // 2. Batch tiny frames into ~32ms (512 samples @ 16kHz) linear16 packets -> instant first-word latency!
   _pcmSendBuf.push(pcm16);
   _pcmSendLen += pcm16.length;
-  if (_pcmSendLen >= 1024) {
+  if (_pcmSendLen >= 512) {
     const pkt = new Int16Array(_pcmSendLen);
     let off = 0;
     for (let i = 0; i < _pcmSendBuf.length; i++) { pkt.set(_pcmSendBuf[i], off); off += _pcmSendBuf[i].length; }
@@ -1106,7 +1106,8 @@ async function startListen() {
   autoMode = true;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: { noiseSuppression:true, echoCancellation:true, autoGainControl:true, channelCount:1 },
+      // Disable echoCancellation & noiseSuppression (no speaker output on phone; avoids WebRTC DSP startup lag & clipping laptop audio)
+      audio: { noiseSuppression:false, echoCancellation:false, autoGainControl:true, channelCount:1 },
       video: false
     });
     // Detect if a phone call or OS steals the mic mid-interview
@@ -1123,7 +1124,8 @@ async function startListen() {
     _noiseFloor = 0.005;
     dgReconnectAttempt = 0;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    actx = new AudioCtx();
+    try { actx = new AudioCtx({ latencyHint: 'interactive' }); }
+    catch (_) { actx = new AudioCtx(); }
     if (actx.state === 'suspended') { try { await actx.resume(); } catch (_) {} }
     micSrc = actx.createMediaStreamSource(stream);
     zeroGain = actx.createGain();
@@ -1228,7 +1230,7 @@ function tryWsCaptions() {
     const ws = new WebSocket(
       'wss://api.deepgram.com/v1/listen?' +
       'model=nova-3&language=multi&encoding=linear16&sample_rate=16000&channels=1&' +
-      'smart_format=true&punctuate=true&filler_words=false&' +
+      'smart_format=true&punctuate=true&' +
       `interim_results=true&endpointing=${_getEpMs()}&utterance_end_ms=${_getUttMs()}&` +
       STT_KEYTERM_QS,
       ['token', dg]
@@ -1759,8 +1761,9 @@ function autoResizeCap() {
       } else {
         el.style.height = _lastCapHeight + 'px';
       }
-      el.style.overflowY = sh > maxH ? 'auto' : 'hidden';
-      el.scrollTop = sh;
+      const overflowing = sh > maxH;
+      el.style.overflowY = overflowing ? 'auto' : 'hidden';
+      if (overflowing) el.scrollTop = sh;
     }
     updateCapButtons();
   });
