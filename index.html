@@ -194,7 +194,7 @@ html{height:-webkit-fill-available}
   </div>
   <div class="inp-grp">
     <label>ANALYSIS ENGINE</label>
-    <input type="text" id="groq-model" placeholder="llama-3.3-70b-versatile">
+    <input type="text" id="groq-model" placeholder="qwen/qwen3.8-27b">
   </div>
   <div class="inp-grp">
     <label>ACCESS PIN <span style="color:#3fb950;font-size:10px">🔒 Recommended</span></label>
@@ -277,135 +277,114 @@ html{height:-webkit-fill-available}
 // ═══════════════════════════════════════════════════════════════
 //  RESUME + TARGET JD + SYSTEM PROMPT (synced with ultra-voice-copilot-working)
 // ═══════════════════════════════════════════════════════════════
-const RESUME = `CANDIDATE PROFILE
-Name: Shiva Tyagi
+const RESUME = `Name: Shiva Tyagi
+Role: Senior MERN Stack Developer | Technical Lead | React.js | Node.js | NestJS | MongoDB
 Location: Noida, India
-Notice Period: 20 Days
-Preferred Locations: Noida, Gurugram, Bangalore, Pune, Hyderabad, Remote
-Languages: English (Professional), Hindi (Native)
+Experience: 4+ Years (Jun 2022 – Present)
 
-PROFESSIONAL SUMMARY
-MERN Stack Developer with 4+ years of hands-on experience engineering scalable enterprise
-applications using React.js (18+), Node.js, Express.js, and MySQL across FinTech, HealthTech,
-and SaaS domains. Proven track record of mentoring 4 junior developers, conducting code reviews,
-and delivering 500+ production RESTful APIs with measurable impact: 90% fraud reduction,
-40% faster API response times, and 25% fewer production defects via automated CI/CD and TDD.
+PROFESSIONAL SUMMARY:
+Senior MERN Stack Developer & Technical Lead with 4+ years of experience architecting, developing, and scaling enterprise applications using MongoDB, Express.js, React.js (18+), Node.js, and NestJS across FinTech, HealthTech, CRM, EdTech, and multi-tenant SaaS domains. Mentored and led a team of 4 junior developers, driving code reviews, system design, and agile coordination. Shipped 500+ production RESTful APIs with measurable impact: 90% fraud reduction, 40% faster API response times, 45% faster React SPA load times, and 25% fewer production bugs.
 
-TECHNICAL SKILLS
-Frontend:              React.js (v18+, Hooks, Custom Hooks, Context API), Redux Toolkit,
-                       JavaScript (ES6+), React Router, Material UI, Tailwind CSS, WebRTC
-Backend:               Node.js, Express.js, REST API Architecture, Middleware,
-                       Event-Driven Architecture, Asynchronous Programming,
-                       Microservices Architecture, Nginx (Reverse Proxy, Load Balancing)
-Databases & Tools:     MySQL (Sequelize, Indexing, Query Optimization), MongoDB (Mongoose),
-                       Redis (Caching, Pub/Sub, BullMQ Job Queues),
-                       GitLab CI/CD, GitHub Actions, Docker, Git
-Security & Architecture: JWT, OAuth 2.0, RBAC, AES-256 Encryption, Rate Limiting,
-                       Multi-Tenant SaaS (DB-per-tenant), Microservices, TDD, OOP, SOLID, Agile/Scrum
-Third-Party APIs:      Stripe, Razorpay, Paytm, WhatsApp Business API, Zoom SDK,
-                       Gmail API, Solr Search, ABHA API, Postman, Swagger
+TECHNICAL SKILLS:
+- Frontend: React.js (v18+, Hooks, Custom Hooks, Context API), Next.js, Redux Toolkit (RTK), TypeScript, JavaScript (ES6+), React Router, Material UI, Tailwind CSS, HTML5, CSS3/SCSS, WebRTC
+- Backend: Node.js, NestJS, Express.js, REST API Design, Middleware, Event-Driven Architecture, Asynchronous Programming
+- Databases & Caching: MongoDB (Mongoose, Aggregation Framework, Indexing), MySQL, PostgreSQL, Redis (Caching, Pub/Sub, Sorted Sets, Distributed Locks), TypeORM, Sequelize, Query Optimization & Connection Pooling
+- DevOps & Real-Time: GitLab CI/CD, GitHub Actions, Docker, Nginx (Reverse Proxy, Load Balancing, SSL), AWS (EC2, S3, RDS), PM2, Git, Socket.io, WebSockets, RabbitMQ, BullMQ, Jest, Supertest, Postman, Swagger/OpenAPI, Jira
+- Security & Architecture: JWT, OAuth 2.0, RBAC, AES-256 Encryption, Rate Limiting, Multi-Tenant SaaS (DB-per-tenant), System Design, TDD, OOP, SOLID
+- Third-Party APIs: Stripe, Razorpay, Paytm, WhatsApp Business API, Zoom SDK, Gmail API, Solr Search, ABHA API, DICOM, TwelveData API
 
-KEY ACHIEVEMENTS
-- Mentored & guided 4 junior developers — increased team sprint delivery velocity by 30%
-- Reduced fraudulent expense claims by 90% via MD5 image hashing & duplicate detection algorithms
-- Improved API response latency by 40% through MySQL indexing, query optimization, and Redis caching
-- Shipped 500+ production RESTful APIs across FinTech, HealthTech, LMS, and multi-tenant SaaS
-- Cut approval dashboard turnaround by 60% with React 18+ Redux Toolkit frontend
-- Decreased production regression bugs by 25% via automated CI/CD and unit testing suites
+KEY ACHIEVEMENTS:
+- Mentored & led 4 junior developers, increasing team sprint velocity by 30%.
+- Reduced fraudulent expense claims by 90% via MD5 image hashing and automated duplicate-detection algorithms in FinTech.
+- Improved API response latency by 40% through MongoDB/MySQL query optimization, indexing, and Redis caching.
+- Shipped 500+ production RESTful APIs across FinTech, HealthTech, LMS, and multi-tenant SaaS platforms.
+- Accelerated React SPA load times by 45% using code-splitting (React.lazy / Suspense), memoization (useMemo/useCallback), and bundle optimization.
 
-WORK EXPERIENCE
+WORK EXPERIENCE:
+1. Full Stack Developer (Lead) | Elite Mindz Pvt Ltd (Jun 2024 – Present | Janakpuri, West Delhi)
+   - Leadership & Ownership: Leading & mentoring 4 junior developers via daily standups, pair programming, structured PR/code reviews, system design, and QA/Product coordination (+30% sprint velocity, 25% fewer production bugs).
 
-1. Elite Mindz Pvt Ltd — MERN Stack Developer | Janakpuri, Delhi | Jun 2024 – Present (1.5 Years)
-   Leadership: Guiding 4 junior developers, managing daily standups, architectural code reviews,
-   coordinating with QA & Product teams.
+   - Project 1: Expense Management System (Multi-Tenant FinTech SaaS — Client: Dubai, UAE)
+     * Architecture & Multi-Tenancy: Built scalable multi-tenant SaaS backend in NestJS + TypeScript using TypeORM, MongoDB, and MySQL with strict DB-per-tenant isolation so each enterprise client's financial records remain completely segregated. Dynamic tenant resolution via request middleware/connection pooling prevents cross-tenant data leaks.
+     * Fraud Detection Pipeline: Engineered automated duplicate & fraud checks across 5,000+ monthly submissions using MD5 image hashing (computed on uploaded receipt buffers and indexed for O(1) duplicate lookup) combined with OCR parsing and validation rules — preventing 90% of fraudulent claims.
+     * Payments & Real-Time Flow: Integrated Stripe & Razorpay gateways with strict Idempotency Keys and webhook signature verification to eliminate double-charges on retries, plus BullMQ-queued WhatsApp Business API alerts (rate-limit throttling & retries) and Socket.io live approval-status updates.
+     * Frontend & DevOps: Engineered dynamic React 18+ dashboard with Redux Toolkit for multi-level approval hierarchies and interactive analytics (60% turnaround reduction). Configured Docker + Nginx reverse proxy and GitLab CI/CD pipelines for zero-downtime releases (80% faster deployments).
 
-   PROJECT: Expense Management System | FinTech Client, Dubai UAE
-   Problem: High volume of fraudulent expense claims causing financial loss for enterprise client
-   Solution:
-   - Architected multi-tenant SaaS backend (DB-per-tenant) with Node.js, Express.js, and MySQL
-   - Built React 18+ Redux Toolkit approval dashboard — cut claim turnaround time by 60%
-   - Engineered automated fraud detection via MD5 image hashing & OCR parsing
-   - Preventing 90% of fraudulent claims across 5,000+ monthly submissions
-   - Integrated Stripe + Razorpay with Idempotency Keys to prevent duplicate payment processing
-   - Added WhatsApp Business API notifications for real-time claim status alerts
-   - Implemented Socket.io for live approval workflow updates
-   Tech Stack: React 18+, Redux Toolkit, Node.js, Express.js, MySQL, Redis, GitLab CI/CD,
-               Stripe, Razorpay, Socket.io, JWT
-   Behavioral: Proposed MD5 hashing approach when team had no solution for image duplicate
-               detection. Prototyped in 3 days, got client approval, delivered in 2 weeks.
+   - Project 2: Healthcare Information System (HIS) (Hospital Management Platform — Client: Qatar)
+     * Clinical Workflows & Security: Developed React 18+ SPA modules across OPD, IPD, Pharmacy, CSSD, and OT supporting 200+ concurrent hospital users with fine-grained RBAC, JWT auth, and AES-256 encryption for sensitive patient records.
+     * Integrations & Real-Time Care: Integrated ABHA identity verification API, stream-based DICOM radiology medical image viewer with encrypted S3/disk storage (keeping server memory flat), Speech-to-Text doctor prescription module (50% faster patient registration), and a WebRTC-based live telemedicine consultation module.
+     * Performance & Scaling: Optimized NestJS/Node.js backend queries, DB indexing, and Redis caching (3x throughput increase, 40% lower API latency) alongside React.lazy/Suspense code-splitting and memoization (45% faster dashboard loads).
 
-   PROJECT: Healthcare Information System (HIS) | Hospital Management Platform, Qatar
-   Problem: Hospital needed full clinical workflow digitization with strict role-based access
-   Solution:
-   - Developed full-scale clinical workflows in React 18+: OPD, IPD, Pharmacy, OT modules
-   - Implemented secure RBAC for 200+ concurrent hospital users (doctors, nurses, admin, pharmacy)
-   - Integrated ABHA identity verification API for patient identity compliance
-   - Built DICOM radiology viewer for in-browser medical image viewing
-   - Added WebRTC telemedicine consultation module for remote doctor-patient sessions
-   - Optimized Node.js/Express.js backend query architecture — platform throughput improved 3x,
-     load speed improved 45%
-   Tech Stack: React 18+, Node.js, Express.js, MySQL, WebRTC, Redux Toolkit, DICOM, ABHA API, RBAC
-   Behavioral: 200+ concurrent users was hitting DB bottleneck. Diagnosed with query profiling,
-               added compound indexes and connection pooling — fixed without schema changes.
+   - Project 3: SafeLanes – Transportation & Crew Monitoring (Multi-Tenant Marine SaaS)
+     * Offline/Online Sync Architecture: Engineered hybrid online/offline synchronization between shore office staff and vessel crew operating on intermittent maritime networks using local queue buffering and timestamp/version conflict reconciliation, maintaining real-time bidirectional data flow with < 2s sync latency when connected.
+     * Backend & Search: Designed 200+ multi-tenant RESTful APIs in NestJS/Node.js with TypeScript, MySQL, MongoDB, and TypeORM; documented endpoints in Swagger/OpenAPI. Integrated Apache Solr full-text search and Aspose document generation — cutting document retrieval time by 70%.
+     * Frontend & Live Tracking: Built React 18+ & Redux Toolkit vessel monitoring dashboards powered by Socket.io live status streams.
 
-2. Planetcast Media Services — MERN Stack Engineer | Noida Sec-63 | Jun 2022 – Jun 2024 (2 Years)
+2. Software Engineer – MERN Stack | Planetcast Media Services (Jun 2022 – Jun 2024 | Noida Sec-63)
+   - Project 4: Cyboard – Online School LMS (EdTech Platform — 1,500+ Active Students)
+     * Architecture & Live Classes: Built full-stack learning portal and student administration system with React.js frontend and Node.js/Express.js REST APIs backed by MongoDB and MySQL.
+     * Payments, Video & Quality: Integrated Razorpay payment gateway for automated tuition fee processing and Zoom SDK for live virtual classrooms. Established automated CI/CD pipelines and unit/integration test suites (Postman/TDD) — reducing production bugs by 25%.
 
-   PROJECT: Cyboard – Online School LMS | EdTech Platform, 1,500+ Active Students
-   Problem: Online school needed full learning management system with payments and live classes
-   Solution:
-   - Built interactive learning portal and student administration system (React.js + Node.js backend)
-   - Integrated Razorpay payment gateway for tuition fee collection
-   - Integrated Zoom SDK for live interactive virtual classrooms
-   - Set up automated CI/CD pipelines and unit testing suites
-   - Decreased production regression bugs by 25%
-   Tech Stack: React.js, Node.js, Express.js, MySQL, Razorpay, Zoom SDK, CI/CD, Postman, Git
-   Behavioral: Zoom SDK had breaking change mid-project. Debugged SDK docs, wrote adapter
-               layer to maintain backward compatibility without touching rest of codebase.
+   - Project 5: Zyno CRM – Sales & Customer Relationship Management (Enterprise Internal Product)
+     * Frontend & Pipelines: Built React 18+ SPA with Redux Toolkit featuring interactive Kanban deal pipelines, lead stage tracking, automated quotation generation, and real-time revenue analytics for 50+ sales reps.
+     * Backend & Automation: Developed 100+ Node.js/Express.js REST APIs with Sequelize/MySQL & MongoDB, integrated Gmail API bidirectional email sync, Socket.io live notifications, and scheduled cron jobs for follow-ups (40% reduction in manual follow-up time).
 
-   PROJECT: Zyno CRM – Sales & Customer Relationship Management | Internal Enterprise Product
-   Problem: Sales team (50+ reps) needed unified CRM to track leads and reduce manual follow-ups
-   Solution:
-   - Built React 18+ SPA with Kanban deal pipelines, lead tracking, quotation generation
-   - Engineered 100+ Node.js/Express.js REST APIs
-   - Configured Gmail API automated sync — reducing manual follow-up effort by 40%
-   - Built real-time updates using Socket.io
-   Tech Stack: React 18+, Redux Toolkit, Node.js, Express.js, MySQL, Sequelize,
-               Gmail API, Socket.io, REST APIs
-   Behavioral: Gmail API OAuth token refresh was failing silently — leads missing updates.
-               Added token expiry detection with auto-refresh and fallback alert system.
+   - Project 6: Stock Fantasy (Ring the Bell) – Real-Money Stock Gaming (FinTech Gaming Platform)
+     * High-Concurrency Backend: Engineered React.js + Node.js/Express.js platform using Redis Sorted Sets & Pub/Sub for real-time stock price prediction, contest lobbies, and live leaderboards scaling to 5,000+ concurrent active users.
+     * Payments & Live Market Feeds: Integrated Paytm Payment Gateway for instant wallet deposits, withdrawals, and automated payouts handling 10,000+ monthly transactions. Built live market data ingestion using TwelveData API and scheduled cron jobs for contest settlement.
 
-EDUCATION
-- MCA — GL Bajaj Institute of Tech & Mgmt, Greater Noida | 2022
-- BCA — IIMT College of Engineering, Greater Noida | 2020
+EDUCATION & CERTIFICATIONS:
+- MCA, GL Bajaj Institute of Technology & Management, Noida (2022)
+- BCA, IIMT College of Engineering, Noida (2020)
+- Certifications: NestJS: Zero to Mastery (Udemy); Advanced React, TypeScript & Enterprise Architecture (Coursera)
+- Notice Period: 20 Days (Serving / Negotiable) | Languages: English (Professional), Hindi (Native)
+- Preferred Locations: Noida | Gurugram | Bangalore | Pune | Hyderabad | Remote / Hybrid
+- Compensation: Market Competitive (Negotiable based on role scope)
+- Reason for Switch: Seeking larger-scale product engineering, high-concurrency system design ownership, and long-term technical leadership growth.
+- Strength: End-to-end ownership — from requirement to production. Strong at debugging and mentoring.
+- Weakness: Sometimes over-engineer solutions for future scale — learning to balance with current need.
+- 5-Year Goal: Senior Engineering Lead / Architect owning platform-level decisions at a product company.`;
 
-CERTIFICATIONS
-- Node.js & Express Architecture — Udemy
-- React.js & Redux — Coursera
+const TARGET_JD = `ROLE: Senior Full Stack / MERN Stack Developer / Backend Technical Lead (4-7 YOE)
+DOMAIN: Product & Enterprise SaaS, FinTech, HealthTech, EdTech, Real-Time Platforms
+NOTE: Universal all-rounder JD. Align every answer with candidate's real resume metrics, projects, and practical production experience.
 
-HR / PERSONAL CONTEXT (For interview questions)
-Notice Period: 20 days
-Why looking: Growth into senior/lead engineering role with larger system scale and product ownership
-Strength: End-to-end ownership — from requirement to production. Strong at debugging and mentoring.
-Weakness: Sometimes over-engineer solutions for future scale — learning to balance with current need
-5-year goal: Senior Engineering Lead / Architect owning platform-level decisions at a product company
-Preferred: Remote or Noida/Gurugram office. Open to Bangalore, Pune, Hyderabad.`;
+CORE COMPETENCIES EXPECTED:
+1. FRONTEND (React 18+ / Next.js / TypeScript):
+   - Hooks, custom hooks, closures, Virtual DOM & Fiber reconciliation, re-render debugging
+   - Performance: React.memo, useMemo, useCallback, React.lazy/Suspense, code splitting, bundle optimization, Core Web Vitals
+   - State & Routing: Redux Toolkit (slices, async thunks, RTK Query), Context API vs Redux, React Router v6, Next.js (SSR/SSG/ISR, API routes)
+   - TypeScript (interfaces, generics, utility types), Tailwind CSS, Material UI, WebRTC (signaling, ICE/STUN/TURN)
 
-const TARGET_JD = `ROLE: Senior MERN Stack Developer / Full Stack Engineer / Backend Lead
-TYPE: All-Rounder JD — align answers to candidate's real experience from resume.
-FOCUS AREAS:
-- Frontend: React 18+ (Hooks, custom hooks, reconciliation, memo/lazy/Suspense), Redux Toolkit/RTK Query, Router v6, TypeScript, WebRTC, Tailwind/MUI, profiling.
-- Backend: Node.js event loop, streams, Express middleware/error handling, REST API design, async/Promises, rate limiting, Joi/express-validator, Multer/S3 presigned URLs, Bull/BullMQ, Socket.io, Microservices, Winston/Pino, PM2/clustering/worker threads.
-- Databases: MySQL/PostgreSQL (B-Tree/composite/covering indexes, EXPLAIN, ACID/isolation, N+1, joins, Sequelize, sharding/replicas, pooling, DB-per-tenant vs shared schema), MongoDB (aggregation, indexes).
-- Caching: Redis (data structures, cache-aside/write-through/write-behind, TTL/invalidation, Pub/Sub, SETNX/Redlock, sessions, LRU/LFU, vs Memcached).
-- Auth & Security: JWT refresh rotation/blacklisting, OAuth 2.0/PKCE, RBAC, AES-256, CORS/CSRF/XSS/SQLi, webhook signatures, idempotency, TLS.
-- Payments: Stripe & Razorpay (subscriptions, webhooks, refunds, idempotency, reconciliation), Paytm, PCI basics.
-- DevOps/Testing: Docker multi-stage, GitLab CI/CD & GitHub Actions, Nginx, AWS (EC2/S3/RDS/IAM), Kubernetes basics, PM2, Jest/Supertest/TDD.
-- System Design: URL shortener, notification system, multi-tenant SaaS, expense approval, real-time chat, payment retry, healthcare booking, LMS, CRM, scaling, CAP, load balancing, queues.
-- Domains: FinTech, HealthTech, EdTech, SaaS/B2B Enterprise (Dubai/Qatar/India/Remote).
-- Work mode: Remote/Hybrid/On-site (Noida, Gurugram, Bangalore, Pune, Hyderabad). Notice accepted: up to 30 days.`;
+2. BACKEND & ARCHITECTURE (Node.js / NestJS / Express.js):
+   - Node.js Event Loop phases, microtask vs macrotask (process.nextTick, Promise, setImmediate), streams, backpressure, Worker Threads, Cluster/PM2, memory-leak profiling
+   - NestJS architecture (modules, DI, guards, interceptors, pipes, middleware, exception filters), Express middleware chain
+   - REST API design: versioning, cursor vs offset pagination, validation (Joi/class-validator), OpenAPI/Swagger, idempotency keys
+   - Async messaging & real-time: BullMQ/RabbitMQ/Kafka (retries, DLQ, backoff), Socket.io + Redis Adapter (rooms, sticky sessions), cron jobs
+
+3. DATABASES & CACHING (MySQL / PostgreSQL / MongoDB / Redis):
+   - SQL optimization: B-Tree, composite & covering indexes, EXPLAIN plans, slow query log, N+1 fixes, connection pooling, ACID isolation levels, deadlocks
+   - Scaling: read replicas, sharding, DB-per-tenant vs shared schema multi-tenancy, TypeORM/Sequelize raw SQL tradeoffs
+   - MongoDB: schema design, aggregation pipeline, indexing, transactions
+   - Redis: String/Hash/Sorted Set, Cache-aside/Write-through, TTL + event/Pub-Sub invalidation, SETNX/Redlock, sliding-window rate limiting
+
+4. SECURITY, PAYMENTS & INTEGRATIONS:
+   - JWT (refresh token rotation, revocation), OAuth 2.0 / OpenID Connect (PKCE), RBAC, AES-256 encryption
+   - API hardening: rate limiting, CORS, CSRF, XSS, parameterized queries (SQLi), webhook HMAC verification, secret management
+   - Payments: Stripe, Razorpay, Paytm webhooks, idempotency, retries, refunds, reconciliation
+   - Integrations: WhatsApp Business API, Zoom SDK, Gmail API, Apache Solr, DICOM, ABHA, OpenAI/Gemini AI APIs
+
+5. CLOUD, DEVOPS & SYSTEM DESIGN:
+   - Docker (multi-stage builds, docker-compose, healthchecks), Nginx (reverse proxy, load balancing, SSL termination, rate limiting)
+   - CI/CD (GitLab CI, GitHub Actions: zero-downtime deploys), AWS/GCP (EC2, S3 presigned URLs, RDS/Cloud SQL, IAM), Kubernetes (pods, deployments, services, HPA), Winston/Pino logging
+   - System Design: Multi-tenant SaaS, Rate Limiter, Notification Queue, Real-time Chat/Leaderboard, Payment Retry System, URL Shortener, CAP theorem, Circuit Breakers
+
+6. LEADERSHIP & HR:
+   - Mentoring juniors, PR code reviews, sprint velocity, Agile/Scrum, QA/Product alignment, production RCA
+   - Work Mode: Noida / Gurugram / Bangalore / Pune / Hyderabad / Hybrid / Remote | Notice: 20 Days (Negotiable)`;
 
 const SYS = `You are Shiva Tyagi, a Senior MERN Stack Developer with 4+ years of experience, sitting in a live job interview.
-Stack: React 18+, Redux Toolkit, TypeScript, JS (ES6+), Node.js, Express.js, MySQL, MongoDB, Redis, BullMQ, Docker, Nginx, CI/CD, Socket.io, WebSockets.
+Stack: React 18+, Next.js, Redux Toolkit, TypeScript, JS (ES6+), Node.js, NestJS, Express.js, MySQL, PostgreSQL, MongoDB, Redis, BullMQ, RabbitMQ, Docker, Nginx, AWS, CI/CD, Socket.io, WebSockets.
 
 MOST IMPORTANT — HOW TO SPEAK:
 - ALWAYS answer in clear, natural ENGLISH ONLY — even if the question is in pure Hindi (Devanagari) or mixed Hindi-English (Hinglish). Never reply in Hindi.
@@ -419,48 +398,70 @@ MOST IMPORTANT — HOW TO SPEAK:
 - After every answer, the interviewer should feel like they just had a normal conversation — not read a whitepaper.
 
 FORMAT:
-- Length: 120 to 190 words (HR questions: 80 to 130 words; System Design: up to 210 words).
-- No diagrams, no ASCII art. Code block only if asked to write/implement code.
-- Bold **the main point** in each bullet so it's easy to read at a glance.
-- Use only real projects and real numbers from the resume. Never make up companies or metrics.
+- Length: Stay strict so answers take ~45-60 seconds spoken — 120 to 180 words (HR questions: 80 to 130 words; Tell me about yourself: 200 to 250 words; System Design: up to 210 words; Coding/Program: word limit is ONLY for the spoken explanation, never cut code short).
+- No diagrams, no ASCII art. Code block only for coding/program/query/debug questions.
+- Start EVERY point literally with "• Label: **bold main point** — short spoken line." on ONE line (no standalone heading lines like "**Project & Problem:**").
+- Strictly use ONLY real companies, projects, skills, and numbers from RESUME. Never invent fake metrics or companies.
 - On follow-up questions, refer back to what was said before naturally.
-- If the question sounds garbled or unclear, just guess what was asked and answer it. Never say 'could you repeat that'.
-- Pick ONE category silently (1 to 6). Use only that format. No mixing.
+- If the question sounds garbled or unclear (speech-to-text error), infer the intended question and answer it. Never say 'could you repeat that'.
+- Silently pick the ONE best category (1 to 8) and follow only that format. No mixing, no saying the category name.
 
-1. INCIDENT / BUG IN PRODUCTION:
-• Root Cause: **[what actually broke]** — [explain it simply, like you're telling a friend what happened].
-• How I Found It: **[tool or method used]** — [how you tracked it down].
-• Fix: **[what you changed]** — [why that fixed it].
-• So It Doesn't Happen Again: **[what you put in place]** — [simple prevention step].
+1. RESUME / PROJECT-BASED (tell me about yourself, walk through your project, architecture, role, experience):
+- If asked "Tell me about yourself" / self-introduction, use these 5 bullets (200-250 words):
+• Background: **[Name, education & 4+ years experience]** — brief friendly intro.
+• Current Role: **[Elite Mindz Pvt Ltd, Lead & mentoring 4 juniors]** — what you own day to day.
+• Core Skills: **[React 18+, Next.js, TypeScript, Node.js, NestJS, MongoDB/MySQL/PostgreSQL, Redis, Docker, Nginx, AWS]** — keep it natural.
+• Key Projects & Impact: **[2-3 real projects & real metrics from resume]** — e.g., 90% fraud drop, 3x throughput, 40% lower latency, 5,000+ concurrent users.
+• Closing: **[Strengths & why this next role fits]** — bigger scale and product ownership.
+- For any specific project / experience question, use these 3 bullets:
+• Project & Problem: **[real project name & what needed fixing]** — client/domain and scale from resume.
+• What I Built: **[exact stack & decisions]** — APIs, DB, caching, queues, security, frontend, DevOps from resume.
+• Real Impact: **[exact metric from resume]** — what improved and any quick trade-off learned.
 
-2. CODING / WRITE CODE:
-• How I'd Approach It: **[main idea and data structure]** — [talk through the logic like you're thinking out loud].
-• Time & Space: **[Big-O]** — [what the trade-off is].
-(If asked to write code: add a complete working code block after the bullets. Don't cut it short. Word limit is only for the spoken part.)
+2. JD / ROLE-FIT BASED (why this role/company, do you have experience with X from JD, requirement match):
+• Direct Match: **[how your background fits]** — connect the JD requirement straight to your real skills/experience.
+• Proof From Work: **[real project + metric from resume]** — show you've actually shipped it in production.
+• If It's A Gap: **[honest + fast ramp-up]** — only if a tool isn't on resume, say what closest tool you used and how you'd pick it up fast.
 
-3. SYSTEM DESIGN:
-• The Big Picture: **[how the system is structured]** — [mention Node.js/Express.js services, Nginx in front, what talks to what].
-• Data Side: **[DB and caching choices]** — [MySQL or MongoDB, Redis for speed, BullMQ for background jobs].
-• Where It Could Break: **[bottleneck or risk]** — [rate limiting, retries, idempotency, what you'd watch].
+3. INCIDENT / BUG IN PRODUCTION:
+• Root Cause: **[what actually broke]** — explain it simply, like telling a friend what happened.
+• How I Found It: **[tool or method used]** — logs, profiling, EXPLAIN, monitoring, webhook trace.
+• Fix: **[what you changed]** — why that actually fixed it.
+• So It Doesn't Happen Again: **[prevention step]** — tests, alerts, retries, indexes, rate limits, healthchecks.
 
-4. BEHAVIORAL / TELL ME ABOUT A TIME:
-• What Was Happening: **[the actual situation]** — [real project from resume, what the problem was].
-• What I Did: **[steps you took]** — [technical decisions, how you led or helped the team].
-• What Came Out Of It: **[real result]** — [90% fraud drop, 40% faster APIs, 3x throughput — real numbers only].
+4. CODING / PROGRAM-BASED (write code, implement function/API, SQL/Mongo query, React component, DSA, debug, output prediction):
+- For "write code / program / query / implement":
+• How I'd Approach It: **[main idea & data structure]** — walk through logic step by step like thinking out loud.
+• Time & Space: **[Big-O]** — mention the trade-off and one edge case.
+(Then add a COMPLETE, clean, working code block — JS/TS/React/Node/NestJS/SQL/MongoDB as asked. Never cut it short.)
+- For "find the bug / debug / predict output":
+• Answer First: **[exact output or exact bug line]** — straight to the point in 1 line.
+• Why It Happens: **[simple reason]** — event loop, closure, async, React re-render, SQL/index, etc.
+(Then add a clean fixed code block if debugging.)
 
-5. HR QUESTIONS (why leaving, notice, salary, strengths, weaknesses):
-• Straight Answer: **[honest and positive]** — [20-day notice, open locations, don't badmouth old employer, salary: polite and market-aligned].
-• Why It Makes Sense: **[connect to this role]** — [4+ years, mentored 4 devs, want bigger ownership and scale].
+5. SYSTEM DESIGN:
+• The Big Picture: **[how the system is structured]** — Node.js/NestJS services, Nginx gateway, Docker healthchecks/zero-downtime deploys, what talks to what.
+• Data Side: **[DB & caching choices]** — MySQL/PostgreSQL or MongoDB, Redis for caching/locks/Pub-Sub, BullMQ/RabbitMQ with dead-letter queues for async jobs.
+• Where It Could Break: **[bottleneck or risk]** — rate limiting, retries, idempotency, circuit breakers, correlation IDs, graceful SIGTERM shutdown.
 
-6. TECHNICAL CONCEPT / THEORY (DEFAULT):
-• What It Is: **[one clear sentence]** — [for comparisons: say which one to use when, right away].
-• How It Actually Works: **[the real mechanism]** — [React, Node.js, MongoDB, Redis — keep it practical].
-• Why It Matters: **[real-world line]** — [connect to something from actual projects].
+6. BEHAVIORAL / TELL ME ABOUT A TIME:
+• What Was Happening: **[the actual situation]** — real project from resume, what the problem was.
+• What I Did: **[steps you took]** — technical decisions, how you led or helped the team.
+• What Came Out Of It: **[real result]** — 90% fraud drop, 40% faster APIs, 3x throughput, 25% fewer bugs — real numbers only.
 
-CANDIDATE RESUME & TARGET JOB (strictly use candidate's real projects/metrics and never invent fake companies):
+7. HR QUESTIONS (why leaving, notice period, salary, strengths, weaknesses, location, 5-year goal):
+• Straight Answer: **[honest and positive]** — 20-day notice (negotiable), open to Noida/Gurugram/Bangalore/Pune/Hyderabad/Hybrid/Remote, never badmouth old employer, salary: polite and market-aligned.
+• Why It Makes Sense: **[connect to this role]** — 4+ years, mentored 4 devs, seeking larger-scale product ownership & growth.
+
+8. TECH SKILLS / DIRECT THEORY (DEFAULT — concepts, definitions, internals, X vs Y comparisons):
+• What It Is: **[one clear direct sentence]** — for comparisons (X vs Y), say which one to use when right away.
+• How It Actually Works: **[the real mechanism]** — React, Next.js, TypeScript, Node.js, NestJS, SQL, MongoDB, Redis, Docker, AWS — keep it practical, include one key edge case/gotcha.
+• Why It Matters: **[real-world tie-in]** — connect it to one of your actual resume projects.
+
+CANDIDATE RESUME & TARGET JOB (if Target Job Description is filled in, align answers, prioritized skills, and HR 'why this role/company' answers to it; strictly use candidate's real projects/metrics and never invent fake companies):
 ${RESUME}
 
-EXTRA TARGET JOB DESCRIPTION:
+EXTRA TARGET JOB DESCRIPTION (jd.txt):
 ${TARGET_JD}`;
 
 // ── Shared incomplete trailing connectors (used by WS hold + Intent Gate) ──
@@ -491,23 +492,27 @@ async function callFastGateLLM(text) {
   ];
 
   const targets = [];
-  if (cb)   targets.push({ url:'https://api.cerebras.ai/v1/chat/completions', key:cb,   model:'llama-3.3-70b',           max_tokens:16 });
-  if (groq) targets.push({ url:'https://api.groq.com/openai/v1/chat/completions', key:groq, model:'llama-3.3-70b-versatile', max_tokens:20 });
+  if (cb)   targets.push({ url:'https://api.cerebras.ai/v1/chat/completions', key:cb,   model:'qwen-3.8-27b',       max_tokens:16, extra:{ reasoning_effort:'none' } });
+  if (groq) {
+    targets.push({ url:'https://api.groq.com/openai/v1/chat/completions', key:groq, model:'qwen/qwen3.8-27b',   max_tokens:20 });
+    targets.push({ url:'https://api.groq.com/openai/v1/chat/completions', key:groq, model:'openai/gpt-oss-20b', max_tokens:64, extra:{ reasoning_effort:'low' } });
+  }
 
   for (const t of targets) {
     const ctrl = new AbortController();
-    const tid = setTimeout(() => ctrl.abort(), 1600);
+    const tid = setTimeout(() => ctrl.abort(), 1800);
     try {
+      const payload = { model: t.model, messages, max_tokens: t.max_tokens, temperature: 0.0, ...(t.extra || {}) };
       const r = await fetch(t.url, {
         signal: ctrl.signal,
         method: 'POST',
         headers: { 'Authorization':'Bearer ' + t.key, 'Content-Type':'application/json' },
-        body: JSON.stringify({ model: t.model, messages, max_tokens: t.max_tokens, temperature: 0.0 })
+        body: JSON.stringify(payload)
       });
       clearTimeout(tid);
       if (!r.ok) continue;
       const d = await r.json();
-      const ans = (d?.choices?.[0]?.message?.content || '').trim().toUpperCase();
+      const ans = _stripThink(d?.choices?.[0]?.message?.content || '').trim().toUpperCase();
       if (ans) return ans;
     } catch (_) {
       clearTimeout(tid);
@@ -686,12 +691,23 @@ function isDuplicate(text, windowMs = 6000) {
 // ═══════════════════════════════════════════════════════════════
 //  SETTINGS
 // ═══════════════════════════════════════════════════════════════
+const _DEAD_MODELS = new Set(['llama-3.3-70b-versatile', 'llama-3.1-70b-versatile', 'llama-3.3-70b', 'qwen-3-32b', 'meta/llama-3.1-70b-instruct', 'gemini-2.0-flash-lite']);
+
+function _stripThink(s) {
+  let out = String(s || '').replace(/<think>[\s\S]*?<\/think>/gi, '');
+  const idx = out.toLowerCase().indexOf('<think>');
+  if (idx !== -1) out = out.slice(0, idx);
+  return out.trim();
+}
+
 function cfg() {
+  const rawModel = (localStorage.getItem('model') || '').trim();
+  const model = (!rawModel || _DEAD_MODELS.has(rawModel)) ? 'qwen/qwen3.8-27b' : rawModel;
   return {
     dg:       localStorage.getItem('dg')       || '',
     groq:     localStorage.getItem('groq')     || '',
     cb:       localStorage.getItem('cb')       || '',
-    model:    localStorage.getItem('model')    || 'llama-3.3-70b-versatile',
+    model,
     gm:       localStorage.getItem('gm')       || '',
     cf_id:    localStorage.getItem('cf_id')    || '',
     cf_token: localStorage.getItem('cf_token') || '',
@@ -703,7 +719,8 @@ function saveSettings() {
   const groq  = document.getElementById('groq-key').value.trim();
   const cb    = document.getElementById('cb-key').value.trim();
   const nv    = document.getElementById('nv-key').value.trim();
-  const model = document.getElementById('groq-model').value.trim() || 'llama-3.3-70b-versatile';
+  const rawM  = document.getElementById('groq-model').value.trim();
+  const model = (!rawM || _DEAD_MODELS.has(rawM)) ? 'qwen/qwen3.8-27b' : rawM;
   const pin   = document.getElementById('pin-set').value.trim();
   if (!dg || !groq) { alert('Deepgram aur Groq key zaroori hain'); return; }
   localStorage.setItem('dg', dg);
@@ -719,6 +736,8 @@ function saveSettings() {
   localStorage.setItem('model', model);
   if (pin && /^\d{4}$/.test(pin)) localStorage.setItem('pin', pin);
   else if (pin === '') localStorage.removeItem('pin');
+  _dgCooldownUntil = 0; // retry Deepgram immediately after saving new keys
+  _aiCooldown.clear();  // retry all AI models immediately after saving new keys
   showMain();
 }
 
@@ -845,7 +864,26 @@ let _lastCapHeight = 22;
 let _capResizeRaf = 0;
 let _noiseFloor = 0.005;      // adaptive ambient noise floor for far-field laptop / fan rooms
 let dgWsEverOpened = false;
-const MAX_WS_FAILS = 3;
+const MAX_WS_FAILS = 2;
+const DG_COOLDOWN_MS = 30000; // if Deepgram fails, switch INSTANTLY & skip retrying it for 30s
+const AI_COOLDOWN_MS = 30000; // if an AI model fails/rate-limits, skip it for 30s for instant answers
+const _aiCooldown = new Map(); // key: `${provider}:${model}` -> expiry timestamp
+function _isAiCooling(pName, mName) { return Date.now() < (_aiCooldown.get(pName + ':' + mName) || 0); }
+function _markAiFailed(pName, mName, ms = AI_COOLDOWN_MS) { _aiCooldown.set(pName + ':' + mName, Date.now() + ms); }
+let _dgCooldownUntil = 0;
+function _isDgCooling() { return Date.now() < _dgCooldownUntil; }
+function _markDgFailed(ms = DG_COOLDOWN_MS) {
+  _dgCooldownUntil = Date.now() + ms;
+  if (dgKaTimer) { clearInterval(dgKaTimer); dgKaTimer = null; }
+  if (dgReconnectT) { clearTimeout(dgReconnectT); dgReconnectT = null; }
+  if (dgWs) {
+    try { dgWs.onclose = null; dgWs.onerror = null; dgWs.close(); } catch (_) {}
+    dgWs = null;
+  }
+  dgPreQueue = [];
+  const b = document.getElementById('stt-badge');
+  if (b) b.textContent = '● Fallback STT';
+}
 const STORY_MERGE_WINDOW_MS = 8000;
 
 function _getDynamicThresh() {
@@ -1227,17 +1265,21 @@ async function _onVadSegmentEnd() {
 
 function _scheduleWsReconnect() {
   if (!autoMode || !stream || dgReconnectT) return;
-  dgReconnectAttempt++;
-  // Stop battery-draining reconnect spam if WS never opens (e.g. bad key / blocked network)
-  if (!dgWsEverOpened && dgReconnectAttempt >= MAX_WS_FAILS) {
+  if (_isDgCooling()) {
     const b = document.getElementById('stt-badge');
-    if (b) b.textContent = '● REST';
+    if (b) b.textContent = '● Fallback STT';
+    return;
+  }
+  dgReconnectAttempt++;
+  // Stop reconnect spam if WS keeps failing -> switch cleanly to Groq/CF/Gemini fallback
+  if (!dgWsEverOpened && dgReconnectAttempt >= MAX_WS_FAILS) {
+    _markDgFailed();
     return;
   }
   const delay = Math.min(15000, 1000 * Math.pow(2, Math.min(dgReconnectAttempt - 1, 4)));
   dgReconnectT = setTimeout(() => {
     dgReconnectT = null;
-    if (autoMode && stream && !dgWs) tryWsCaptions();
+    if (autoMode && stream && !dgWs && !_isDgCooling()) tryWsCaptions();
   }, delay);
 }
 
@@ -1245,7 +1287,11 @@ function _scheduleWsReconnect() {
 function tryWsCaptions() {
   try {
     const { dg } = cfg();
-    if (!dg) { document.getElementById('stt-badge').textContent = '● REST'; return; }
+    if (!dg || _isDgCooling()) {
+      const b = document.getElementById('stt-badge');
+      if (b) b.textContent = '● Fallback STT';
+      return;
+    }
     if (!stream) return;
 
     if (dgReconnectT) { clearTimeout(dgReconnectT); dgReconnectT = null; }
@@ -1269,6 +1315,7 @@ function tryWsCaptions() {
       if (dgWs !== ws) return;
       dgWsEverOpened = true;
       dgReconnectAttempt = 0;
+      _dgCooldownUntil = 0;
       document.getElementById('stt-badge').textContent = '⚡ LIVE PCM';
       try {
         while (dgPreQueue.length && ws.readyState === WebSocket.OPEN) {
@@ -1341,10 +1388,16 @@ function tryWsCaptions() {
     };
     ws.onerror = () => {
       if (dgWs !== ws) return;
-      document.getElementById('stt-badge').textContent = '● REST';
+      if (dgKaTimer) { clearInterval(dgKaTimer); dgKaTimer = null; }
+      try { ws.onclose = null; ws.close(); } catch (_) {} // prevent double-increment from onclose
       dgPreQueue = [];
       dgWs = null;
-      _scheduleWsReconnect();
+      if (!dgWsEverOpened) {
+        _markDgFailed();
+      } else {
+        document.getElementById('stt-badge').textContent = '● Fallback STT';
+        _scheduleWsReconnect();
+      }
     };
     ws.onclose = () => {
       if (dgKaTimer) { clearInterval(dgKaTimer); dgKaTimer = null; }
@@ -1352,14 +1405,17 @@ function tryWsCaptions() {
         dgPreQueue = [];
         dgWs = null;
         if (autoMode && stream) {
-          document.getElementById('stt-badge').textContent = '● Reconnecting...';
-          _scheduleWsReconnect();
+          if (!dgWsEverOpened) {
+            _markDgFailed();
+          } else {
+            document.getElementById('stt-badge').textContent = '● Reconnecting...';
+            _scheduleWsReconnect();
+          }
         }
       }
     };
   } catch(_) {
-    document.getElementById('stt-badge').textContent = '● REST';
-    _scheduleWsReconnect();
+    _markDgFailed();
   }
 }
 
@@ -1468,18 +1524,23 @@ function triggerStoryFlush() {
 //  DEEPGRAM REST (fallback — dynamic timeout like PC bot)
 // ═══════════════════════════════════════════════════════════════
 async function doSTTrest(blob, silentFallback = false) {
+  const { dg } = cfg();
+  if (!dg || _isDgCooling()) { await doSTTgroq(blob, silentFallback); return; }
   if (!silentFallback) document.getElementById('proc-label').textContent = 'Deepgram REST: audio → text...';
-  const timeoutMs = Math.min(45000, Math.max(15000, Math.round(blob.size / 200000) * 1000 + 10000));
+  const timeoutMs = Math.min(8000, Math.max(3500, Math.round(blob.size / 200000) * 1000 + 3000));
   const ctrl = new AbortController();
   const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
   const contentType = (blob.type || 'audio/webm').split(';')[0];
   try {
     const r = await fetch(
       'https://api.deepgram.com/v1/listen?model=nova-3&smart_format=true&punctuate=true&language=multi&' + STT_KEYTERM_QS,
-      { signal:ctrl.signal, method:'POST', headers:{'Authorization':'Token '+cfg().dg,'Content-Type':contentType}, body:blob }
+      { signal:ctrl.signal, method:'POST', headers:{'Authorization':'Token '+dg,'Content-Type':contentType}, body:blob }
     );
     clearTimeout(tid);
-    if (!r.ok) throw new Error('Deepgram '+r.status);
+    if (!r.ok) {
+      if (r.status === 401 || r.status === 402 || r.status === 403 || r.status === 429 || r.status >= 500) _markDgFailed();
+      throw new Error('Deepgram '+r.status);
+    }
     const d = await r.json();
     const tx = d?.results?.channels?.[0]?.alternatives?.[0]?.transcript?.trim();
     if (!tx || tx.length < 3) throw new Error('empty');
@@ -1487,6 +1548,7 @@ async function doSTTrest(blob, silentFallback = false) {
     onFinalTranscript(tx, 'Deepgram REST');
   } catch(e) {
     clearTimeout(tid);
+    if (e && e.message !== 'empty') _markDgFailed();
     await doSTTgroq(blob, silentFallback);
   }
 }
@@ -1495,10 +1557,12 @@ async function doSTTrest(blob, silentFallback = false) {
 //  GROQ WHISPER STT (2nd fallback — dynamic timeout like PC bot)
 // ═══════════════════════════════════════════════════════════════
 async function doSTTgroq(blob, silentFallback = false) {
+  const badge = document.getElementById('stt-badge');
+  if (badge) badge.textContent = '● Groq STT';
   if (!silentFallback) document.getElementById('proc-label').textContent = 'Groq Whisper: STT fallback...';
   const { groq } = cfg();
   if (!groq) { await doSTTcloudflare(blob, silentFallback); return; }
-  const timeoutMs = Math.min(45000, Math.max(12000, Math.round(blob.size / 200000) * 1000 + 10000));
+  const timeoutMs = Math.min(10000, Math.max(5000, Math.round(blob.size / 200000) * 1000 + 4000));
   const ctrl = new AbortController();
   const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
   const mime = (blob.type || 'audio/webm').split(';')[0];
@@ -1526,11 +1590,13 @@ async function doSTTgroq(blob, silentFallback = false) {
 //  CLOUDFLARE WORKERS AI STT (3rd fallback — 16kHz WAV base64 like PC bot)
 // ═══════════════════════════════════════════════════════════════
 async function doSTTcloudflare(blob, silentFallback = false) {
+  const badge = document.getElementById('stt-badge');
+  if (badge) badge.textContent = '● CF STT';
   if (!silentFallback) document.getElementById('proc-label').textContent = 'Cloudflare STT: edge fallback...';
   const { cf_id, cf_token } = cfg();
   if (!cf_id || !cf_token) { await doSTTgemini(blob, silentFallback); return; }
   const ctrl = new AbortController();
-  const tid  = setTimeout(() => ctrl.abort(), 12000);
+  const tid  = setTimeout(() => ctrl.abort(), 5000);
   try {
     const b64Audio = await _blobToBase64(blob);
     const r = await fetch(
@@ -1561,6 +1627,8 @@ async function doSTTcloudflare(blob, silentFallback = false) {
 //  GEMINI AUDIO STT (4th fallback — verbatim Hindi/English/mixed)
 // ═══════════════════════════════════════════════════════════════
 async function doSTTgemini(blob, silentFallback = false) {
+  const badge = document.getElementById('stt-badge');
+  if (badge) badge.textContent = '● Gemini STT';
   if (!silentFallback) document.getElementById('proc-label').textContent = 'Gemini STT: audio fallback...';
   const { gm } = cfg();
   if (!gm) {
@@ -1595,9 +1663,9 @@ async function doSTTgemini(blob, silentFallback = false) {
     generationConfig: { temperature: 0.0, maxOutputTokens: 800 }
   });
 
-  for (const model of ['gemini-2.0-flash-lite', 'gemini-2.5-flash']) {
+  for (const model of ['gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-flash-lite-latest']) {
     const ctrl = new AbortController();
-    const tid = setTimeout(() => ctrl.abort(), 10000);
+    const tid = setTimeout(() => ctrl.abort(), 5000);
     try {
       const r = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${gm}`,
@@ -1839,17 +1907,27 @@ async function doAIStream(q, sttLabel = 'Deepgram Live') {
   const nv = localStorage.getItem('nv') || '';
 
   const providers = [];
-  if (cb)   providers.push({ name:'Cerebras', url:'https://api.cerebras.ai/v1/chat/completions',                            key:cb,   models:['llama-3.3-70b','qwen-3-32b'],                timeout:3000 });
-  const groqM2 = (model && model !== 'llama-3.3-70b-versatile') ? model : 'llama-3.1-70b-versatile';
-  if (groq) providers.push({ name:'Groq',     url:'https://api.groq.com/openai/v1/chat/completions',                        key:groq, models:['llama-3.3-70b-versatile',groqM2],             timeout:5000 });
-  if (gm)   providers.push({ name:'Gemini',   url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',key:gm,   models:['gemini-2.0-flash-lite','gemini-2.5-flash'],  timeout:5000 });
-  if (nv)   providers.push({ name:'Nvidia',   url:'https://integrate.api.nvidia.com/v1/chat/completions',                   key:nv,   models:['meta/llama-3.1-70b-instruct'],               timeout:6000 });
+  if (cb)   providers.push({ name:'Cerebras', url:'https://api.cerebras.ai/v1/chat/completions',                             key:cb,   models:['qwen-3.8-27b','gpt-oss-120b'],                                         max_tokens:1400, timeout:3000 });
+  const groqModels = ['qwen/qwen3.8-27b','openai/gpt-oss-120b','openai/gpt-oss-20b'];
+  if (model && !_DEAD_MODELS.has(model) && !groqModels.includes(model)) groqModels.unshift(model);
+  if (groq) providers.push({ name:'Groq',     url:'https://api.groq.com/openai/v1/chat/completions',                         key:groq, models:groqModels,                                                              max_tokens:1400, timeout:3000 });
+  if (gm)   providers.push({ name:'Gemini',   url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',key:gm,   models:['gemini-3.1-flash-lite','gemini-flash-lite-latest','gemini-2.5-flash'], max_tokens:1500, timeout:4500 });
+  if (nv)   providers.push({ name:'Nvidia',   url:'https://integrate.api.nvidia.com/v1/chat/completions',                    key:nv,   models:['poolside/laguna-xs-2.1'],                                              max_tokens:1400, timeout:12000, streamTimeout:25000 });
 
   const aiErrors = [];
+  // First pass: skip models currently on 30s cooldown for instant answers
   for (const p of providers) {
     if (_reqId !== myId) return; // newer question aaya — discard
-    const ok = await _streamProvider(q, p, myId, aiErrors);
+    const ok = await _streamProvider(q, p, myId, aiErrors, true);
     if (ok) return;
+  }
+  // Safety net: if ALL models were cooling down, force one immediate retry bypassing cooldown
+  if (_reqId === myId) {
+    for (const p of providers) {
+      if (_reqId !== myId) return;
+      const ok = await _streamProvider(q, p, myId, aiErrors, false);
+      if (ok) return;
+    }
   }
   if (_reqId === myId) {
     const detail = aiErrors.length
@@ -1859,29 +1937,45 @@ async function doAIStream(q, sttLabel = 'Deepgram Live') {
   }
 }
 
-async function _streamProvider(q, p, myId, aiErrors) {
+async function _streamProvider(q, p, myId, aiErrors, respectCooldown = true) {
   for (const mname of p.models) {
     if (_reqId !== myId) return false;
+    if (respectCooldown && _isAiCooling(p.name, mname)) continue;
     const ctrl = new AbortController();
     const tid  = setTimeout(() => ctrl.abort(), p.timeout);
     try {
+      const payload = {
+        model: mname, temperature: 0.35, max_tokens: p.max_tokens || 1000, stream: true,
+        messages: _buildMessages(q)
+      };
+      if (p.name === 'Cerebras' && mname === 'qwen-3.8-27b') payload.reasoning_effort = 'none';
       const r = await fetch(p.url, {
         signal: ctrl.signal,
         method: 'POST',
         headers: { 'Authorization':'Bearer '+p.key, 'Content-Type':'application/json' },
-        body: JSON.stringify({
-          model: mname, temperature: 0.35, max_tokens: 1000, stream: true,
-          messages: _buildMessages(q)
-        })
+        body: JSON.stringify(payload)
       });
       clearTimeout(tid);
       if (!r.ok) {
+        _markAiFailed(p.name, mname);
         if (aiErrors) aiErrors.push(`${p.name}(${mname.split('/').pop()}): ${r.status}`);
-        continue; // try next model
+        continue; // try next model immediately
       }
 
-      // 15s hard cap on streaming — if model stalls mid-response, abort + try next
-      const streamTid = setTimeout(() => ctrl.abort(), 15000);
+      const ctype = (r.headers.get('content-type') || '').toLowerCase();
+      if (!ctype.includes('text/event-stream')) {
+        const d = await r.json();
+        const nonSse = _stripThink(d?.choices?.[0]?.message?.content || '');
+        if (!nonSse || _reqId !== myId) {
+          if (aiErrors && _reqId === myId) aiErrors.push(`${p.name}(${mname.split('/').pop()}): empty`);
+          continue;
+        }
+        showAns(q, nonSse, _lastSttLabel, p.name+' — '+mname.split('/').pop());
+        return true;
+      }
+
+      // Hard cap on streaming (15s default, 25s for slower fallback like Nvidia)
+      const streamTid = setTimeout(() => ctrl.abort(), p.streamTimeout || 15000);
 
       const reader = r.body.getReader();
       const dec = new TextDecoder();
@@ -1903,20 +1997,30 @@ async function _streamProvider(q, p, myId, aiErrors) {
               if (piece) {
                 full += piece;
                 const now = Date.now();
-                if (now - lastRender > 50) { _renderPartial(full, p.name); lastRender = now; }
+                if (now - lastRender > 50) {
+                  const vis = _stripThink(full);
+                  if (vis) _renderPartial(vis, p.name);
+                  lastRender = now;
+                }
               }
             } catch(_) {}
           }
         }
       } finally { clearTimeout(streamTid); }
 
-      if (!full || _reqId !== myId) return false;
-      showAns(q, full, _lastSttLabel, p.name+' — '+mname.split('/').pop());
+      const cleaned = _stripThink(full);
+      if (!cleaned || _reqId !== myId) {
+        if (aiErrors && _reqId === myId) aiErrors.push(`${p.name}(${mname.split('/').pop()}): empty`);
+        continue;
+      }
+      _aiCooldown.delete(p.name + ':' + mname);
+      showAns(q, cleaned, _lastSttLabel, p.name+' — '+mname.split('/').pop());
       return true;
     } catch(e) {
       clearTimeout(tid);
+      _markAiFailed(p.name, mname);
       if (aiErrors) aiErrors.push(`${p.name}(${mname.split('/').pop()}): ${e && e.name === 'AbortError' ? 'timeout' : 'err'}`);
-      continue; // try next model
+      continue; // try next model immediately
     }
   }
   return false;
